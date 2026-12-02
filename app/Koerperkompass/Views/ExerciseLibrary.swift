@@ -146,11 +146,17 @@ struct ExerciseDetailView: View {
     var body: some View {
         List {
             Section {
-                // Start- und Endbild im Wechsel – wie eine kleine Animation
-                TimelineView(.periodic(from: .now, by: 1)) { t in
-                    let i = Int(t.date.timeIntervalSince1970) % max(exercise.images.count, 1)
-                    ExerciseImage(path: exercise.images.indices.contains(i) ? exercise.images[i] : nil, server: state.server)
-                        .frame(height: 240).frame(maxWidth: .infinity).clipped()
+                // Start- und Endbild als weiche Endlos-Animation (beide Bilder liegen übereinander, das obere blendet ein und aus)
+                TimelineView(.periodic(from: .now, by: 1.2)) { t in
+                    let end = Int(t.date.timeIntervalSince1970 / 1.2) % 2 == 1 && exercise.images.count > 1
+                    ZStack {
+                        ExerciseImage(path: exercise.images.first, server: state.server)
+                        if exercise.images.count > 1 {
+                            ExerciseImage(path: exercise.images[1], server: state.server).opacity(end ? 1 : 0)
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.9), value: end)
+                    .frame(height: 240).frame(maxWidth: .infinity).clipped()
                 }
                 .listRowInsets(EdgeInsets())
                 HStack(spacing: 24) {
