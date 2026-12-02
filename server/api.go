@@ -82,6 +82,7 @@ func routes() http.Handler {
 	m.HandleFunc("GET /api/exercises", auth(listExercises))
 	m.HandleFunc("GET /api/exercises/{id}", auth(getExercise))
 	m.HandleFunc("GET /api/exercises/img/{path...}", exerciseImage)
+	m.HandleFunc("GET /api/exercises/video/{id}/{n}", exerciseVideo)
 	// Rezepte aus Reels über Reelkoch, siehe module_recipes.go
 	m.HandleFunc("POST /api/recipes/link", auth(recipeLink)) // erkennt Video/Reel oder Rezeptseite
 	m.HandleFunc("POST /api/recipes/reel", auth(recipeReel))

@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftData
 import SwiftUI
 
@@ -15,6 +16,7 @@ struct LibExercise: Codable, Identifiable, Hashable {
     let images: [String]
     var instructions: [String]?
     var instructionsDe: [String]?
+    var videos: Int?  // Anzahl Videos von wger.de (CC BY-SA 4.0)
 
     var title: String { (nameDe ?? "").isEmpty ? name : nameDe! }
 
@@ -101,6 +103,9 @@ struct ExerciseLibraryView: View {
                 NavigationLink { ExerciseDetailView(exercise: e) } label: {
                     HStack(spacing: 12) {
                         ExerciseImage(path: e.images.first, server: state.server).frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(alignment: .bottomTrailing) {
+                                if (e.videos ?? 0) > 0 { Image(systemName: "play.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(2) }
+                            }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(e.title).font(.subheadline.bold()).lineLimit(2)
                             Text(e.primary.map(muscleName).joined(separator: ", ")).font(.caption).foregroundStyle(.red.opacity(0.9))
@@ -146,6 +151,14 @@ struct ExerciseDetailView: View {
     var body: some View {
         List {
             Section {
+                if (exercise.videos ?? 0) > 0, let url = URL(string: state.server + "/api/exercises/video/\(exercise.id)/0") {
+                    LoopingVideo(url: url).frame(height: 240).frame(maxWidth: .infinity).background(.black)
+                        .overlay(alignment: .bottomTrailing) {
+                            Text("Video: Goulart, wger.de – CC BY-SA 4.0").font(.system(size: 9)).padding(4)
+                                .background(.black.opacity(0.5)).foregroundStyle(.white.opacity(0.8))
+                        }
+                        .listRowInsets(EdgeInsets())
+                } else {
                 // Start- und Endbild als weiche Endlos-Animation (beide Bilder liegen übereinander, das obere blendet ein und aus)
                 TimelineView(.periodic(from: .now, by: 1.2)) { t in
                     let end = Int(t.date.timeIntervalSince1970 / 1.2) % 2 == 1 && exercise.images.count > 1
@@ -159,6 +172,7 @@ struct ExerciseDetailView: View {
                     .frame(height: 240).frame(maxWidth: .infinity).clipped()
                 }
                 .listRowInsets(EdgeInsets())
+                }
                 HStack(spacing: 24) {
                     BodyMap(primary: exercise.primary, secondary: exercise.secondary, back: false).frame(width: 70, height: 140)
                     BodyMap(primary: exercise.primary, secondary: exercise.secondary, back: true).frame(width: 70, height: 140)
@@ -275,5 +289,34 @@ struct BodyMap: View {
                 ctx.stroke(path, with: .color(.white.opacity(0.08)), lineWidth: max(0.3, 0.35 * s))
             }
         }
+    }
+}
+
+/// Übungsvideo als stumme Endlosschleife (ohne Bedienelemente)
+struct LoopingVideo: UIViewRepresentable {
+    let url: URL
+
+    final class PlayerView: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        var looper: AVPlayerLooper?
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        let player = AVQueuePlayer()
+        player.isMuted = true
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        view.looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        (view.layer as? AVPlayerLayer)?.player = player
+        (view.layer as? AVPlayerLayer)?.videoGravity = .resizeAspect
+        player.play()
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {}
+
+    static func dismantleUIView(_ view: PlayerView, coordinator: ()) {
+        (view.layer as? AVPlayerLayer)?.player?.pause()
+        view.looper = nil
     }
 }

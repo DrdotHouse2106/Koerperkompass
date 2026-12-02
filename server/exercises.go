@@ -18,12 +18,27 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 )
 
 //go:embed exercises.json
 var exercisesJSON []byte
+
+// Videos aus wger.de (Autor „Goulart“, CC BY-SA 4.0) zu passenden Übungen – Zuordnung von Hand geprüft.
+// Pfade relativ zu https://wger.de/media/exercise-video/, höchstens drei je Übung (Hauptvideo zuerst).
+//
+//go:embed exercise_videos.json
+var exerciseVideosJSON []byte
+
+var exVideos = func() map[string][]string {
+	m := map[string][]string{}
+	json.Unmarshal(exerciseVideosJSON, &m)
+	return m
+}()
+
+const videoCredit = "Video: Goulart, wger.de – CC BY-SA 4.0"
 
 type exercise struct {
 	ID           string   `json:"id"`
@@ -83,7 +98,7 @@ func listExercises(w http.ResponseWriter, r *http.Request) {
 	out := make([]map[string]any, 0, len(exList))
 	for _, e := range exList {
 		out = append(out, map[string]any{"id": e.ID, "name": e.Name, "nameDe": de[e.ID], "level": e.Level, "equipment": e.Equipment,
-			"primary": e.Primary, "secondary": e.Secondary, "category": e.Category, "images": e.Images})
+			"primary": e.Primary, "secondary": e.Secondary, "category": e.Category, "images": e.Images, "videos": len(exVideos[e.ID])})
 	}
 	writeJSON(w, out)
 }
@@ -105,7 +120,7 @@ func getExercise(w http.ResponseWriter, r *http.Request) {
 	json.Unmarshal([]byte(instrDe), &steps)
 	writeJSON(w, map[string]any{"id": e.ID, "name": e.Name, "nameDe": nameDe, "level": e.Level, "equipment": e.Equipment,
 		"primary": e.Primary, "secondary": e.Secondary, "category": e.Category, "mechanic": e.Mechanic, "force": e.Force,
-		"images": e.Images, "instructions": e.Instructions, "instructionsDe": steps})
+		"images": e.Images, "instructions": e.Instructions, "instructionsDe": steps, "videos": len(exVideos[e.ID]), "videoCredit": videoCredit})
 }
 
 // translateExercise übersetzt Name und Anleitung einer Übung (kleines Modell) und merkt sie sich
@@ -261,5 +276,36 @@ func exerciseImage(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(30*24*3600))
 	w.Header().Set("Content-Type", "image/jpeg")
+	http.ServeFile(w, r, file)
+}
+
+// GET /api/exercises/video/{id}/{n} → Übungsvideo (öffentlich, nur zugeordnete Videos), beim ersten Abruf von wger.de
+// geholt und im Datenordner vorgehalten; Teilabrufe (Range) für den Videoplayer über http.ServeFile
+func exerciseVideo(w http.ResponseWriter, r *http.Request) {
+	list := exVideos[r.PathValue("id")]
+	n, _ := strconv.Atoi(r.PathValue("n"))
+	if n < 0 || n >= len(list) {
+		http.NotFound(w, r)
+		return
+	}
+	p := list[n]
+	file := filepath.Join(filepath.Dir(env("KK_DB", "data/koerperkompass.db")), "exercise-video", filepath.FromSlash(strings.ToLower(p)))
+	if _, err := os.Stat(file); err != nil {
+		resp, err := (&http.Client{Timeout: 2 * time.Minute}).Get("https://wger.de/media/exercise-video/" + p)
+		if err != nil || resp.StatusCode != 200 {
+			if resp != nil {
+				resp.Body.Close()
+			}
+			http.Error(w, "Video nicht verfügbar", http.StatusBadGateway)
+			return
+		}
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 50<<20))
+		resp.Body.Close()
+		os.MkdirAll(filepath.Dir(file), 0o750)
+		os.WriteFile(file+".part", data, 0o640)
+		os.Rename(file+".part", file)
+	}
+	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(30*24*3600))
+	w.Header().Set("Content-Type", "video/mp4")
 	http.ServeFile(w, r, file)
 }

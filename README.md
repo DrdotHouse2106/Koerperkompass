@@ -409,6 +409,7 @@ GitHub Actions: `server.yml` baut bei Änderungen in `server/` das Docker-Image 
 
 - Übungen: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense, gemeinfrei)
 - Muskelumrisse der Körperfigur: [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) (MIT, © 2020 GV79) – Lizenztext in `app/Koerperkompass/Core/BodyShapes.swift`
+- Übungsvideos: [wger.de](https://wger.de) (Autor „Goulart“), Lizenz [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) – Zuordnung in `server/exercise_videos.json`, Videos werden unverändert gezeigt
 
 ## Lizenz
 

@@ -22,7 +22,7 @@ server/                  Go-Server, eine Binary, SQLite (modernc.org/sqlite, ohn
   applog.go              Erweitertes Protokoll der Testphase (POST/GET /api/log, nie weitergeleitet)
   friends.go             Freundschaften, auch zwischen Servern (Föderation über /api/fed/*)
   modules.go             Modul-Schema + Liste, generische Zusammenfassung
-  exercises.go           Übungsbibliothek (exercises.json aus free-exercise-db, Unlicense; Übersetzungen in exercise_de, Bilder-Zwischenspeicher)
+  exercises.go           Übungsbibliothek (exercises.json aus free-exercise-db, Unlicense; Übersetzungen in exercise_de, Bilder-Zwischenspeicher; Videos aus wger.de, CC BY-SA 4.0, Zuordnung exercise_videos.json)
   mcp.go                 Claude-Connector (MCP + OAuth): verschlüsselte Kurzfassung, Schlüssel nur im Zugangstoken, Eingangskorb für Einträge
   relay.go               KI-Relais (`koerperkompass relay`, `relay-key …`): zentraler Claude-Zugang mit Guthaben, speichert keine Inhalte
   usage.go               KI-Verbrauch: Tokens pro Nutzer/Tag/Modell (ai_usage), Kostenschätzung, GET /api/usage
