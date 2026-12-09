@@ -38,8 +38,9 @@ Es gibt keinen zentralen Dienst: Die Entwickler betreiben keinen Server und sehe
 | 🎙 **Trainings-Coach (Sprache)** | Im Training sprechen („10 Wiederholungen mit 60 Kilo, war schwer“): Satz wird eingetragen, Antwort vorgelesen, Pause runtergezählt, „Feuer mich an!“ – Stil wählbar: 🎖 Drill Sergeant, 💀 Drill Sergeant – Hardcore (derb, nur nach Rückfrage), ☠️ Drill Sergeant – Ohne Gnade (greift persönlich an, nur nach eigener Rückfrage), 🤜 Kumpel, 📣 Cheerleader, 🧘 Ruhig & sachlich. Mit Apple Intelligence auf dem iPhone, kostenlos und offline. Dazu Siri: „Wasser in Körperkompass eintragen“ |
 | 💬 **Gesundheitscoach** | Persönlicher Coach (Claude) im Chat **oder per Sprache** (Mikrofon, Antworten werden vorgelesen): kennt Profil, Ziele, Essen, Getränke, Gewicht und Training, gibt ein Tagesbriefing und konkrete nächste Schritte. **Gesprächsmodus:** freihändig reden – sprechen, kurz Pause, der Coach antwortet mit Stimme und hört danach wieder zu. Erzählst du ihm, was du gegessen, getrunken oder gewogen hast, schlägt er die Einträge vor – ein Tipp trägt sie ein. Tägliche Erinnerung, Verlauf bleibt auf dem iPhone. Braucht `ANTHROPIC_API_KEY` |
 | 🧭 **Kompass** | Auswertung über 7/30/90 Tage: Durchschnitte, Trends, Zielerreichung, Zusammenhänge (z. B. Schlaf ↔ Kalorien). Optional ausführliche Auswertung mit Claude |
+| 📅 **Wochenbericht** | Einmal pro Woche eine Mitteilung mit den wichtigsten Zahlen (Wochentag und Uhrzeit wählbar), dazu eine Seite unter Kompass: die letzten 7 Tage gegen die 7 Tage davor und eine Empfehlung. Wird nur auf dem iPhone berechnet – ohne Server und ohne KI |
 | 🤝 **Freunde (dezentral)** | Freundschaften mit Nutzern auf deinem oder **anderen Körperkompass-Servern** – ohne zentralen Dienst. Freundesliste mit Spielerkarten, Wochen-Challenge mit Bestenliste, optional Freunde von Freunden. Geteilt werden nur Spielwerte, nie Gesundheitsdaten |
-| 🔐 **Ende-zu-Ende-Verschlüsselung** | Optional mit eigenem Passwort: Einträge und Profil werden auf dem iPhone verschlüsselt, der Server (und sein Betreiber) sieht keine Inhalte. Wiederherstellungsschlüssel für „Passwort vergessen“, weitere Geräte entsperren mit dem Passwort |
+| 🔐 **Ende-zu-Ende-Verschlüsselung** | Immer an: Einträge und Profil werden auf dem iPhone verschlüsselt, der Server (und sein Betreiber) sieht keine Inhalte. Der Schlüssel liegt im iCloud-Schlüsselbund und ist auf deinen Geräten mit derselben Apple-ID von selbst da; dazu ein Wiederherstellungsschlüssel und auf Wunsch ein eigenes Passwort |
 | 📱 **Nur auf dem iPhone** | Auf Wunsch bleiben alle Daten nur auf dem iPhone: Der Server löscht seine Kopie und leitet nur noch an Claude und die Sprachausgabe weiter (Einstellungen → Speicherort) |
 | 👥 **Mehrere Nutzer** | weitere Personen einladen – jede mit eigenem Konto, eigenen Zugängen und eigenen Daten |
 | ✈️ **Offline** | lokaler Zwischenspeicher, Abgleich sobald der Server erreichbar ist |
@@ -385,12 +386,12 @@ Module lassen sich in den Einstellungen ein- und ausschalten. Ein neues Modul is
 
 ### Daten schützen
 
-Die Datenbank liegt unverschlüsselt im Datenverzeichnis – wer Zugriff auf den Container oder Host hat, kann sie lesen (Tokens sind nur als Hash gespeichert). Darum:
+Einträge und Profil liegen nur Ende-zu-Ende-verschlüsselt in der Datenbank. Lesbar ist für jeden mit Zugriff auf den Container oder Host der Rest: Konten und Gerätenamen, Modul und Datum der Einträge, Spielerkarten, KI-Verbrauch, das App-Protokoll (falls eingeschaltet) und zwischengespeicherte Tondateien der Sprachausgabe (Tokens sind nur als Hash gespeichert). Darum:
 
 - Dienst **nicht als root** betreiben, Datenverzeichnis `chmod 700` (siehe systemd-Beispiel oben).
 - **Sicherungen verschlüsseln**, besonders wenn sie außer Haus liegen (z. B. Proxmox Backup Server mit Verschlüsselung oder verschlüsselte Archive).
 - Am besten die Platte des Hosts verschlüsseln (Schutz bei Diebstahl).
-- Als Betreiber kannst du technisch die Daten aller Nutzer deines Servers lesen – sag ihnen das. Wer das nicht möchte, nutzt „Nur auf diesem iPhone speichern“.
+- Als Betreiber siehst du bei allen Nutzern deines Servers, wann sie was für Einträge anlegen (nicht den Inhalt), und kannst zwischengespeicherte Sprachausgaben anhören – sag ihnen das. Wer das nicht möchte, nutzt „Nur auf diesem iPhone speichern“.
 
 ## Datenschutz
 
@@ -398,7 +399,34 @@ Die Datenbank liegt unverschlüsselt im Datenverzeichnis – wer Zugriff auf den
 - **Apple Health:** Die App liest Health-Daten nur nach deiner Freigabe. An deinen Server gehen sie erst nach einer **ausdrücklichen Zustimmung** in der App.
 - **Anonyme Verbesserungsdaten (freiwillig, standardmäßig aus):** Nur nach Zustimmung leitet dein Server anonyme Angaben zu Coach-Gesprächen (Stil, Modell, Antwortzeit; Texte nur mit zusätzlicher Freigabe und bereinigt) an die Entwickler weiter – ohne Kennung und ohne Gesundheitswerte.
 - **Claude API (optional):** Nur wenn auf deinem Server ein eigener API-Key hinterlegt ist **und** du in der App **zugestimmt** hast, werden Fotos bzw. zusammengefasste Werte über deinen Server an Anthropic gesendet.
+- **Wochenbericht:** wird nur auf dem iPhone berechnet. Die Zahlen stehen in der Mitteilung und damit je nach Einstellung auf dem Sperrbildschirm.
 - Ausführlich: [PRIVACY.md](PRIVACY.md)
+
+---
+
+## Häufige Probleme und Lösungen
+
+| Problem | Ursache und Lösung |
+|---|---|
+| **Neues iPhone oder zweites Gerät** | Auf dem alten Gerät *Einstellungen → Server → Weiteres eigenes Gerät koppeln* und den Code mit dem neuen scannen (oder auf dem Server `koerperkompass invite` für dasselbe Konto). Mit derselben Apple-ID und iCloud-Schlüsselbund ist der Schlüssel von selbst da und die Daten erscheinen nach dem ersten Abgleich. Sonst fragt die App nach Wiederherstellungsschlüssel oder Passwort. |
+| **Die App fragt nach Wiederherstellungsschlüssel oder Passwort** | Der Schlüssel ist auf diesem Gerät nicht da (iCloud-Schlüsselbund aus oder andere Apple-ID). Wiederherstellungsschlüssel eingeben – die App zeigt ihn nach dem Einrichten einmal zum Sichern und später unter *Einstellungen → Verschlüsselung*. Sind Schlüsselbund, Wiederherstellungsschlüssel und Passwort alle verloren, kann niemand die Daten auf dem Server entschlüsseln, auch der Betreiber nicht. |
+| **Meldung „Nur verschlüsselte Daten erlaubt – bitte die App aktualisieren“ (422)** | Der Server nimmt Einträge und Profil nur verschlüsselt an; die App-Version ist zu alt. App über TestFlight aktualisieren und erneut abgleichen – die Einträge liegen so lange sicher auf dem iPhone. |
+| **„Für dieses Konto gibt es schon einen Tresor mit Daten“ (409)** | Auf dem Server liegen bereits verschlüsselte Daten dieses Kontos, das Gerät wollte einen neuen Schlüssel anlegen. Mit Passwort oder Wiederherstellungsschlüssel entsperren, statt neu einzurichten – so wird nichts überschrieben. |
+| **„Tagesgrenze für KI-Anfragen erreicht“ (429)** | Die Kostenbremse des Servers (`KK_AI_DAILY_LIMIT`, Standard 200 je Nutzer und Tag). Am nächsten Tag geht es weiter; der Betreiber kann die Grenze anheben. |
+| **„Eingabe zu lang“ (413)** | Eine Anfrage an die KI war größer als erlaubt (z. B. sehr langer Text oder zu große Fotos). Kürzen bzw. weniger Fotos auf einmal. |
+| **Auswertung, Trainingsplan oder Rezept bricht nach einer Minute ab (504)** | Der Reverse Proxy wartet zu kurz – `proxy_read_timeout 300s` setzen (siehe [HTTPS über Reverse Proxy](#https-über-reverse-proxy)). |
+| **Claude-Connector meldet sich ab** | Der Zugang gilt ein Jahr und wird durch eine neue Verbindung ersetzt. In Claude neu verbinden und in der App freigeben. Lehnt der Server die Anmeldung ab, steht der Grund im Server-Protokoll (erlaubt sind nur die Adressen von Claude, siehe [Claude-Connector](#claude-connector-mit-dem-eigenen-claude-abo)). |
+| **Build bricht ab („killed“)** | Zu wenig Arbeitsspeicher beim Übersetzen – siehe [Auf Proxmox (LXC)](#auf-proxmox-lxc). |
+| **Nichts wird abgeglichen** | *Einstellungen → Server → Verbindung testen*. Die App arbeitet ohne Server weiter und gleicht ab, sobald er wieder erreichbar ist. Auf dem Server zeigt das Protokoll (`docker compose logs`) je Anfrage Route und Status. |
+
+### Hinweis für Testerinnen und Tester
+
+Die App ist in der Testphase und kommt über TestFlight; neue Versionen erscheinen dort von selbst, sobald etwas geändert wurde.
+
+- **Sichere deinen Wiederherstellungsschlüssel**, sobald die App ihn zeigt (z. B. in der Passwörter-App). Ohne ihn, ohne Passwort und ohne iCloud-Schlüsselbund sind die Daten auf dem Server verloren.
+- Alle Werte sind Schätzungen und kein ärztlicher Rat.
+- Rückmeldungen am besten mit Uhrzeit und dem, was du getan hast. Für die Fehlersuche gibt es unter *Einstellungen* das **Erweiterte Protokoll** (Abläufe ohne Gesundheitswerte) und – nur auf deinen ausdrücklichen Wunsch – die **lesbare Kopie** deiner Daten auf deinem eigenen Server; beides ist standardmäßig aus (siehe [PRIVACY.md](PRIVACY.md)).
+- „Verbindung trennen“ löscht die Daten auf diesem iPhone, nicht auf dem Server. Der Schlüssel bleibt im iCloud-Schlüsselbund.
 
 ---
 
@@ -437,6 +465,10 @@ und die dritte Person „Für Freunde meiner Freunde sichtbar“ eingeschaltet h
 ```bash
 # Server
 cd server && go run .
+cd server && go vet ./... && go test ./...          # Prüfen und testen
+
+# Rechenlogik der App (läuft auch unter Linux, ohne Xcode)
+swift test --package-path app/KernTests
 
 # App (macOS mit Xcode 26)
 brew install xcodegen
@@ -445,7 +477,7 @@ cd app && xcodegen generate && open Koerperkompass.xcodeproj
 
 Team-ID für die Signierung in `app/Local.xcconfig` eintragen (`DEVELOPMENT_TEAM = ABCDE12345`, wird nicht eingecheckt).
 
-GitHub Actions: `server.yml` baut bei Änderungen in `server/` das Docker-Image (`ghcr.io/drdothouse2106/koerperkompass`), `testflight.yml` baut bei Änderungen in `app/` die App und lädt sie zu TestFlight hoch.
+GitHub Actions: `server.yml` prüft und testet bei Änderungen in `server/` (`go vet`, `go test`) und baut dann das Docker-Image (`ghcr.io/drdothouse2106/koerperkompass`, amd64 und arm64). `testflight.yml` macht bei Änderungen in `app/` zuerst einen Schnelltest auf Linux (Syntax aller Swift-Dateien, Textkatalog, Rechenlogik), baut dann auf macOS die App und lädt sie zu TestFlight hoch.
 
 ## Verwendete freie Inhalte
 

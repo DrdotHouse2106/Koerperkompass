@@ -21,13 +21,15 @@ server/                  Go-Server, eine Binary, SQLite (modernc.org/sqlite, ohn
   ai.go                  Claude API (optional, nur mit ANTHROPIC_API_KEY)
   applog.go              Erweitertes Protokoll der Testphase (POST/GET /api/log, nie weitergeleitet)
   friends.go             Freundschaften, auch zwischen Servern (Föderation über /api/fed/*)
-  modules.go             Modul-Schema + Liste, generische Zusammenfassung
+  modules.go             Modul-Schema + Liste
+  daily.go               tägliche Aufgaben (Start und 3 Uhr): Tonspeicher begrenzen, Sicherung nach backup/, Abgelaufenes löschen
   exercises.go           Übungsbibliothek (exercises.json aus free-exercise-db, Unlicense; Übersetzungen in exercise_de, Bilder-Zwischenspeicher; Videos aus wger.de, CC BY-SA 4.0, Zuordnung exercise_videos.json)
   mcp.go                 Claude-Connector (MCP + OAuth): verschlüsselte Kurzfassung, Schlüssel nur im Zugangstoken, Eingangskorb für Einträge
   relay.go               KI-Relais (`koerperkompass relay`, `relay-key …`): zentraler Claude-Zugang mit Guthaben, speichert keine Inhalte
-  usage.go               KI-Verbrauch: Tokens pro Nutzer/Tag/Modell (ai_usage), Kostenschätzung, GET /api/usage
+  usage.go               KI-Verbrauch: Tokens pro Nutzer/Tag/Modell (ai_usage), Kostenschätzung, GET /api/usage; Tagesgrenze (429) und Eingabegrenzen (413)
+  *_test.go              Tests (main_test.go: testServer, call); ai_test.go stellt die Claude API nach
   module_*.go            ein File pro Modul (module_recipes.go: Rezepte, Reel-Links über Reelkoch)
-.github/workflows/       server.yml (Docker → ghcr.io), testflight.yml (iOS → TestFlight)
+.github/workflows/       server.yml (go vet, go test, Docker → ghcr.io), testflight.yml (Schnelltest auf Linux, dann iOS → TestFlight)
 ```
 
 ## Datenmodell
@@ -88,6 +90,9 @@ Kompass-Analyse, Abgleich, Export/Import und die Claude-Auswertung funktionieren
 - Freundschaften/Föderation: Über `/api/fed/*` gehen **nur** Werte der Spielerkarte (`PUT /api/card`) hinaus, nie Einträge oder Profil. Neue geteilte Werte nur mit Bedacht und Hinweis in PRIVACY.md.
 - Anonyme Verbesserungsdaten (`Core/Telemetry.swift`, `server/telemetry.go`): nur Felder aus dem Gesprächsprotokoll, nie Gesundheitswerte oder Kennungen; standardmäßig aus, nur nach Zustimmung. Neue Felder nur mit Hinweis in PRIVACY.md.
 - Hinweis „keine ärztliche Beratung“ überall dort, wo Werte bewertet werden.
+- Claude-Aufrufe (`server/ai.go`): feste Regeln zuerst, wechselnde Daten hinter `cacheBreak` – nur so greift der Zwischenspeicher bei Claude (`systemBlocks`). Texte aus der App nie ungeprüft an den Anfang des Systemprompts; jede Eingabe mit `tooLong` begrenzen; neue KI-Routen in `api.go` mit `aiGate` anmelden.
+- Server-Protokoll (`logged` in `main.go`): nur Route, Status, Dauer – nie Inhalte, Tokens, Kennungen oder IP-Adressen.
+- Änderungen an der Datenbank nur ergänzend und verlustfrei (das Image `latest` läuft nach dem nächsten Update überall); der Abgleich bleibt für ältere App-Versionen nutzbar (`apiVersion` in `api.go`).
 - Profil-Felder neu immer optional anlegen (ältere gespeicherte Profile bleiben lesbar).
 - Dark Motivation (`Core/DarkMotivation.swift`, `server/dark_style.md`): nur **eigene** Texte. Neue Vorbilder (Reels) werden ausgewertet, ihre Stilmerkmale in `dark_style.md` unter „Ausgewertete Vorbilder“ ergänzt (ohne Sätze zu übernehmen) und daraus neue Geschichten auf Deutsch und Englisch geschrieben. Die Stilvorlage ist per `go:embed` auch Anweisung für Claudes persönliche Geschichten.
 - Ende-zu-Ende-Verschlüsselung (`Core/Vault.swift`): Eintragsinhalte (`data`) und Profil können beim Server verschlüsselt ankommen (`"enc:v1:…"` bzw. `{"enc": …}`). Der Server darf sich deshalb **nie** auf Eintragsinhalte verlassen – Auswertungen rechnet die App und schickt sie mit. Uploads immer über `Vault.sealEntry`, Downloads über `Vault.open`.
@@ -96,5 +101,6 @@ Kompass-Analyse, Abgleich, Export/Import und die Claude-Auswertung funktionieren
 
 ```bash
 cd server && go vet ./... && go test ./...
+swift test --package-path app/KernTests   # Rechenlogik der App, auch unter Linux
 cd app && xcodegen generate && xcodebuild -scheme Koerperkompass -destination 'generic/platform=iOS Simulator' build
 ```

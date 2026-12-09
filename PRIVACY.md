@@ -41,6 +41,10 @@ Deine Trainingsgeräte, dein Tagesablauf („Mein Alltag“) und die Tatsachen, 
 
 Sprach-Coach, Anpassung der nächsten Trainingseinheit und persönliche Motivationssprüche nutzen – wenn verfügbar – das Sprachmodell von Apple Intelligence **direkt auf deinem iPhone**. Dabei werden keine Daten an deinen Server, an Anthropic oder an Apple übertragen. Für den Sprach-Coach verwendet die App Mikrofon und Spracherkennung (nach Möglichkeit ebenfalls auf dem Gerät).
 
+## Wochenbericht
+
+Den Wochenbericht (Mitteilung und Seite unter „Kompass“) berechnet die App nur auf deinem iPhone aus den dort gespeicherten Einträgen – ohne Anfrage an deinen Server oder an Claude. Die Zahlen stehen im Text der Mitteilung und sind damit je nach deinen iOS-Einstellungen auf dem Sperrbildschirm sichtbar; der Bericht lässt sich in den Einstellungen ausschalten.
+
 ## Gesprächsprotokoll (Testphase)
 
 Auf Wunsch protokolliert die App während der Testphase die Gespräche mit den Coaches (erkannter Text, Antwort, Stil, verwendetes Modell, Antwortzeit), um sie verbessern zu können. Das Protokoll liegt nur auf deinem iPhone und deinem eigenen Server, ist in den Coach-Ansichten sichtbar gekennzeichnet und ist **standardmäßig aus** und lässt sich jederzeit ein- und ausschalten und löschen (Einstellungen → Gesprächsprotokoll). Weitergegeben wird es nur, wenn du es selbst teilst.
@@ -95,7 +99,7 @@ Unter Einstellungen → Speicherort kannst du „Nur auf diesem iPhone speichern
 
 ## Speicherung und Löschung
 
-- Lokal: SwiftData-Zwischenspeicher auf dem iPhone. „Verbindung trennen“ bzw. Löschen der App entfernt ihn.
+- Lokal: SwiftData-Zwischenspeicher auf dem iPhone. „Verbindung trennen“ bzw. Löschen der App entfernt ihn. Der Schlüssel für deine Daten bleibt dabei im iCloud-Schlüsselbund (sonst fehlte er auch deinen anderen Geräten); du löschst ihn bei Bedarf in der Passwörter-App.
 - Server: eine SQLite-Datei auf deinem Server. Einträge löschst du in der App; den ganzen Bestand löschst du, indem du die Datei auf dem Server entfernst.
 - Einträge und Profil liegen auf dem Server nur Ende-zu-Ende-verschlüsselt (siehe oben). Lesbar sind für den Betreiber nur Konto, Geräte, Spielerkarte, KI-Verbrauch (Tokenzahlen) und – falls eingeschaltet – das App-Protokoll ohne Inhalte.
 - Export und Import als JSON sind jederzeit möglich.
@@ -157,6 +161,10 @@ Your training equipment, your daily routine (“My daily routine”) and the fac
 
 The voice coach, next-session adjustment and personal motivational messages use – when available – the Apple Intelligence language model **directly on your iPhone**. No data is sent to your server, to Anthropic or to Apple. The voice coach uses the microphone and speech recognition (on device whenever possible).
 
+## Weekly report
+
+The weekly report (notification and page under “Compass”) is computed by the app on your iPhone only, from the entries stored there – without any request to your server or to Claude. The numbers are part of the notification text and are therefore visible on the lock screen, depending on your iOS settings; the report can be turned off in Settings.
+
 ## Conversation log (test phase)
 
 During the test phase the app logs conversations with the coaches (recognised text, reply, style, model used, response time) to improve them. The log is stored only on your iPhone and your own server, is clearly marked in the coach views and is **off by default** and can be switched on, off and deleted at any time (Settings → Conversation log). It is only shared if you share it yourself.
@@ -211,7 +219,7 @@ Under Settings → Storage you can turn on “Store only on this iPhone”. Your
 
 ## Storage and deletion
 
-- Local: SwiftData cache on the iPhone, removed by “Disconnect” or deleting the app.
+- Local: SwiftData cache on the iPhone, removed by “Disconnect” or deleting the app. The key for your data stays in iCloud Keychain (otherwise your other devices would lose it too); delete it in the Passwords app if needed.
 - Server: one SQLite file on your server. Delete entries in the app, or delete the file on the server to remove everything.
 - Entries and profile are stored on the server only end-to-end encrypted (see above). The operator can only read account, devices, player card, AI usage (token counts) and – if enabled – the app log without content.
 - JSON export and import are available at any time.
