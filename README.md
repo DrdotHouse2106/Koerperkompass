@@ -136,8 +136,8 @@ KI-Anfragen erreicht“ – am nächsten Tag (Serverzeit) geht es weiter. Stand 
 
 **Zwischenspeicher bei Claude:** Die festen Regeln eines Auftrags (beim Coach rund 2000 Tokens) gehen als eigener Block
 mit `cache_control` an Claude, die wechselnden Daten dahinter. Folgt die nächste Anfrage innerhalb von etwa fünf Minuten,
-rechnet Anthropic diesen Anfang nur zu einem Bruchteil ab. Unter Einstellungen → KI-Verbrauch zählt das als „aus dem
-Zwischenspeicher gelesen“.
+rechnet Anthropic diesen Anfang nur zu einem Bruchteil ab. Der Server zählt diese Tokens getrennt mit
+(`GET /api/usage`: `cacheRead`, `cacheWrite`).
 
 ### Auf Proxmox (LXC)
 
