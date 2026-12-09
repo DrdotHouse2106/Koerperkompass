@@ -1,6 +1,7 @@
 name: Server (Docker)
 
-# Baut bei Änderungen in server/ das Docker-Image und veröffentlicht es als ghcr.io/<owner>/koerperkompass.
+# Prüft und testet bei Änderungen in server/ (go vet, go test), baut dann das Docker-Image und veröffentlicht es
+# als ghcr.io/<owner>/koerperkompass.
 on:
   push:
     branches: [main]
@@ -25,9 +26,10 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - name: Prüfen
+      # Ohne grüne Tests wird kein Image veröffentlicht
+      - name: Prüfen und testen
         working-directory: server
-        run: go vet ./... && go build ./...
+        run: go vet ./... && go test ./...
       # amd64 für normale Server/PCs, arm64 für Raspberry Pi und ARM-NAS
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
