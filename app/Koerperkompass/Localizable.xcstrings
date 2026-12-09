@@ -1031,6 +1031,16 @@
         }
       }
     },
+    "Anfrage von": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request from"
+          }
+        }
+      }
+    },
     "Anfragen": {
       "localizations": {
         "en": {
@@ -1957,6 +1967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Data"
+          }
+        }
+      }
+    },
+    "Daten an Claude (Anthropic) senden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send data to Claude (Anthropic)"
           }
         }
       }
@@ -6891,12 +6911,12 @@
         }
       }
     },
-    "Mit der Freigabe geht eine Kurzfassung deiner Daten verschlüsselt an deinen Server; den Schlüssel bekommt nur Claude. Gelesen wird sie nur, wenn Claude in deinem Auftrag fragt – dabei gehen die Daten an Anthropic. Keine ärztliche Beratung.": {
+    "Mit der Freigabe geht eine Kurzfassung deiner Daten verschlüsselt an deinen Server; den Schlüssel bekommt nur Claude. Gelesen wird sie nur, wenn Claude in deinem Auftrag fragt – dabei gehen die Daten an Anthropic. Gib nur frei, wenn du die Verbindung gerade selbst in Claude gestartet hast und der Code mit dem auf der Anmeldeseite übereinstimmt. Keine ärztliche Beratung.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allowing sends an encrypted summary of your data to your server; only Claude gets the key. It is only read when Claude asks on your behalf – the data then goes to Anthropic. Not medical advice."
+            "value": "Allowing sends an encrypted summary of your data to your server; only Claude gets the key. It is only read when Claude asks on your behalf – the data then goes to Anthropic. Only allow if you have just started this connection in Claude yourself and the code matches the one on the sign-in page. Not medical advice."
           }
         }
       }
@@ -10861,6 +10881,16 @@
         }
       }
     },
+    "Wer anfragt, ließ sich nicht prüfen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify who is asking: %@"
+          }
+        }
+      }
+    },
     "Wer gleichmäßig trinkt, muss abends nicht nachholen.": {
       "localizations": {
         "en": {
@@ -11367,6 +11397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Content"
+          }
+        }
+      }
+    },
+    "Zugang geht an": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access goes to"
           }
         }
       }

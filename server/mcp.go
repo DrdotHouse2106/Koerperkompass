@@ -11,16 +11,22 @@ package main
 //   - Einträge von Claude legt der Server mit K verschlüsselt in einen Eingangskorb; die App holt sie ab und trägt ein.
 //
 // Anmeldung nach MCP-Vorgabe: OAuth 2.1 mit PKCE und dynamischer Client-Registrierung. Bestätigt wird in der App.
+//
+// Schutz vor untergeschobenen Freigaben: Registrieren und Anmelden geht nur mit Rücksprung-Adressen von der
+// Positivliste (Claude, erweiterbar mit KK_CLAUDE_REDIRECTS). Die App fragt vor dem Bestätigen ab, wer anfragt
+// (GET /api/claude/request) und zeigt es an. Zugangstokens gelten ein Jahr; ein neues ersetzt die alten.
 
 import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"html/template"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -33,6 +39,57 @@ func migrateMCP() {
 	db.Exec(`CREATE TABLE IF NOT EXISTS claude_share (user_id INTEGER PRIMARY KEY, blob TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL)`)
 	db.Exec(`CREATE TABLE IF NOT EXISTS claude_tokens (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL)`)
 	db.Exec(`CREATE TABLE IF NOT EXISTS claude_inbox (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, blob TEXT NOT NULL, created INTEGER NOT NULL)`)
+	db.Exec(`ALTER TABLE oauth_clients ADD COLUMN name TEXT NOT NULL DEFAULT ''`) // wer anfragt (Angabe des Clients)
+	// Früher registrierte Clients mit fremder Rücksprung-Adresse können sich nicht mehr anmelden – im Protokoll nennen
+	if rows, err := db.Query(`SELECT redirects FROM oauth_clients`); err == nil {
+		seen := map[string]bool{}
+		for rows.Next() {
+			var redirects string
+			var list []string
+			rows.Scan(&redirects)
+			json.Unmarshal([]byte(redirects), &list)
+			for _, u := range list {
+				if !redirectAllowed(u) && !seen[u] {
+					seen[u] = true
+					log.Printf("Claude-Connector: registrierte Rücksprung-Adresse %q steht nicht auf der Positivliste und wird abgelehnt (bei Bedarf KK_CLAUDE_REDIRECTS)", truncate(u, 200))
+				}
+			}
+		}
+		rows.Close()
+	}
+}
+
+// Rücksprung-Adressen, an die ein Anmeldecode gehen darf. Die Claude-Apps (Web, Desktop, Handy) nutzen laut Anthropic
+// genau https://claude.ai/api/mcp/auth_callback; claude.com ist als mögliche Nachfolge-Adresse mit erlaubt.
+// Weitere Adressen stehen in KK_CLAUDE_REDIRECTS (durch Komma getrennt). Verglichen wird die ganze Adresse, nicht nur
+// der Host. Ausnahme nach RFC 8252: Ein Eintrag für den eigenen Rechner ohne Port (http://localhost/callback oder
+// http://127.0.0.1/callback, so meldet sich Claude Code an) gilt für jeden Port.
+var claudeRedirects = []string{"https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"}
+
+func redirectAllowed(u string) bool {
+	for _, a := range append(strings.Split(env("KK_CLAUDE_REDIRECTS", ""), ","), claudeRedirects...) {
+		if a = strings.TrimSpace(a); a == "" {
+			continue
+		}
+		if a == u {
+			return true
+		}
+		if x, err := url.Parse(u); err == nil && x.Port() != "" && x.User == nil && (x.Hostname() == "localhost" || x.Hostname() == "127.0.0.1") {
+			x.Host = x.Hostname()
+			if x.String() == a {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Zugangstokens gelten so lange, wie expires_in verspricht – danach muss in Claude neu verbunden werden.
+const claudeTokenTTL = 365 * 24 * time.Hour
+
+// pruneClaude löscht abgelaufene Zugangstokens (täglich, siehe daily.go)
+func pruneClaude() {
+	db.Exec(`DELETE FROM claude_tokens WHERE created < ?`, time.Now().Add(-claudeTokenTTL).Unix())
 }
 
 func randHex(n int) string { b := make([]byte, n); rand.Read(b); return hex.EncodeToString(b) }
@@ -60,17 +117,24 @@ func openK(key []byte, blob string) ([]byte, bool) {
 // --- OAuth ---
 
 type authReq struct {
-	client, redirect, state, challenge string
-	user                               int64
-	key                                []byte // Freigabe-Schlüssel, nur bis zum Tausch gegen das Token im Speicher
-	code                               string
-	created                            time.Time
+	client, name, redirect, state, challenge string
+	user                                     int64
+	key                                      []byte // Freigabe-Schlüssel, nur bis zum Tausch gegen das Token im Speicher
+	code                                     string
+	created                                  time.Time
 }
 
 var (
 	authMu   sync.Mutex
 	authReqs = map[string]*authReq{} // Schlüssel: Code zum Bestätigen in der App
+	regTimes []time.Time             // Registrierungen der letzten Stunde (Bremse gegen Vollschreiben der Datenbank)
 )
+
+func oauthError(w http.ResponseWriter, status int, code, text string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": code, "error_description": text})
+}
 
 func pruneAuth() {
 	for k, a := range authReqs {
@@ -92,20 +156,66 @@ func oauthMetadata(w http.ResponseWriter, r *http.Request) {
 		"token_endpoint_auth_methods_supported": []string{"none"}})
 }
 
-// POST /oauth/register – dynamische Client-Registrierung (Claude meldet sich selbst an)
+// POST /oauth/register – dynamische Client-Registrierung (Claude meldet sich selbst an).
+// Nur mit Rücksprung-Adressen von der Positivliste; höchstens 30 Registrierungen pro Stunde.
 func oauthRegister(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		RedirectURIs []string `json:"redirect_uris"`
+		Name         string   `json:"client_name"`
 	}
-	if !readJSON(w, r, &req) || len(req.RedirectURIs) == 0 {
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.RedirectURIs) == 0 || len(req.RedirectURIs) > 5 {
+		oauthError(w, http.StatusBadRequest, "invalid_redirect_uri", "redirect_uris fehlt")
+		return
+	}
+	for _, u := range req.RedirectURIs {
+		if !redirectAllowed(u) {
+			log.Printf("Claude-Connector: Registrierung mit Rücksprung-Adresse %q abgelehnt (nicht auf der Positivliste, bei Bedarf KK_CLAUDE_REDIRECTS)", truncate(u, 200))
+			oauthError(w, http.StatusBadRequest, "invalid_redirect_uri", "Diese Rücksprung-Adresse ist auf diesem Server nicht erlaubt")
+			return
+		}
+	}
+	authMu.Lock()
+	for len(regTimes) > 0 && time.Since(regTimes[0]) > time.Hour {
+		regTimes = regTimes[1:]
+	}
+	busy := len(regTimes) >= 30
+	if !busy {
+		regTimes = append(regTimes, time.Now())
+	}
+	authMu.Unlock()
+	if busy {
+		oauthError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Zu viele Registrierungen – bitte später erneut")
 		return
 	}
 	id := randHex(16)
+	name := clientName(req.Name)
 	b, _ := json.Marshal(req.RedirectURIs)
-	db.Exec(`INSERT INTO oauth_clients(id, redirects, created) VALUES(?,?,?)`, id, string(b), time.Now().Unix())
+	if _, err := db.Exec(`INSERT INTO oauth_clients(id, redirects, name, created) VALUES(?,?,?,?)`, id, string(b), name, time.Now().Unix()); err != nil {
+		oauthError(w, http.StatusInternalServerError, "server_error", "Speichern fehlgeschlagen")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	writeJSON(w, map[string]any{"client_id": id, "redirect_uris": req.RedirectURIs, "token_endpoint_auth_method": "none",
+	json.NewEncoder(w).Encode(map[string]any{"client_id": id, "client_name": name, "redirect_uris": req.RedirectURIs, "token_endpoint_auth_method": "none",
 		"grant_types": []string{"authorization_code"}, "response_types": []string{"code"}})
+}
+
+// clientName: Angabe des Clients über sich selbst, gekürzt und ohne Steuerzeichen – nur zur Anzeige, kein Nachweis.
+func clientName(s string) string {
+	s = strings.Map(func(c rune) rune {
+		if c < 0x20 || c == 0x7f {
+			return -1
+		}
+		return c
+	}, strings.ToValidUTF8(s, ""))
+	if r := []rune(strings.TrimSpace(s)); len(r) > 60 {
+		return string(r[:60])
+	} else {
+		return string(r)
+	}
 }
 
 var authPage = template.Must(template.New("a").Parse(`<!doctype html><html lang="de"><meta charset="utf-8">
@@ -114,35 +224,71 @@ var authPage = template.Must(template.New("a").Parse(`<!doctype html><html lang=
 a.b{display:block;text-align:center;background:#ff8c33;color:#000;padding:14px;border-radius:12px;font-weight:700;text-decoration:none}
 .code{font:700 34px ui-monospace,monospace;letter-spacing:4px;text-align:center;margin:16px 0}small{color:#999}</style>
 <h2>Körperkompass mit Claude verbinden</h2>
-<p>Bestätige die Freigabe in der Körperkompass-App. Dort wählst du auch, was Claude sehen darf.</p>
-<p><a class="b" href="koerperkompass://claude-connect?req={{.}}">In Körperkompass öffnen</a></p>
-<p>Oder in der App unter <b>Einstellungen → Claude-Connector</b> diesen Code eingeben:</p><div class="code">{{.}}</div>
+<p>Bestätige die Freigabe in der Körperkompass-App. Danach geht es zurück zu <b>{{.Host}}</b>.</p>
+<p><a class="b" href="koerperkompass://claude-connect?req={{.Code}}">In Körperkompass öffnen</a></p>
+<p>Oder in der App unter <b>Einstellungen → Claude-Connector</b> diesen Code eingeben:</p><div class="code">{{.Code}}</div>
+<p><small>Bestätige nur, wenn du diese Verbindung gerade selbst gestartet hast. Die App zeigt denselben Code.</small></p>
 <p id="s"><small>Warte auf Bestätigung …</small></p>
-<script>setInterval(async()=>{const r=await fetch('/oauth/wait?req={{.}}');const j=await r.json();if(j.redirect)location=j.redirect},2000)</script>`))
+<script>setInterval(async()=>{const r=await fetch('/oauth/wait?req={{.Code}}');const j=await r.json();if(j.redirect)location=j.redirect},2000)</script>`))
 
 // GET /oauth/authorize – zeigt die Seite mit dem Bestätigungscode
 func oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	var redirects string
-	db.QueryRow(`SELECT redirects FROM oauth_clients WHERE id=?`, q.Get("client_id")).Scan(&redirects)
+	var redirects, name string
+	db.QueryRow(`SELECT redirects, name FROM oauth_clients WHERE id=?`, q.Get("client_id")).Scan(&redirects, &name)
 	var list []string
 	json.Unmarshal([]byte(redirects), &list)
 	ok := false
 	for _, u := range list {
 		ok = ok || u == q.Get("redirect_uri")
 	}
-	if !ok || q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") == "" {
+	// Die Positivliste gilt auch für früher registrierte Clients
+	if !ok || !redirectAllowed(q.Get("redirect_uri")) || q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") == "" {
 		http.Error(w, "ungültige Anfrage", http.StatusBadRequest)
 		return
 	}
 	code := strings.ToUpper(randHex(4)) // 8 Zeichen zum Abtippen
 	authMu.Lock()
 	pruneAuth()
-	authReqs[code] = &authReq{client: q.Get("client_id"), redirect: q.Get("redirect_uri"), state: q.Get("state"),
-		challenge: q.Get("code_challenge"), created: time.Now()}
+	full := len(authReqs) >= 500 // offene Anfragen begrenzen (die Seite ist ohne Anmeldung erreichbar)
+	if !full {
+		authReqs[code] = &authReq{client: q.Get("client_id"), name: name, redirect: q.Get("redirect_uri"), state: q.Get("state"),
+			challenge: q.Get("code_challenge"), created: time.Now()}
+	}
 	authMu.Unlock()
+	if full {
+		http.Error(w, "Zu viele offene Anfragen – bitte in ein paar Minuten erneut", http.StatusServiceUnavailable)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	authPage.Execute(w, code)
+	authPage.Execute(w, map[string]string{"Code": code, "Host": redirectHost(q.Get("redirect_uri"))})
+}
+
+func redirectHost(redirect string) string {
+	u, err := url.Parse(redirect)
+	if err != nil {
+		return ""
+	}
+	return u.Host
+}
+
+// GET /api/claude/request?req=… – die App fragt vor dem Bestätigen, wer anfragt, und zeigt es an.
+// „host“ ist das Ziel, an das der Anmeldecode geht (geprüft gegen die Positivliste); „client“ ist nur die
+// Selbstauskunft des Clients.
+func claudeRequest(w http.ResponseWriter, r *http.Request) {
+	authMu.Lock()
+	pruneAuth()
+	a := authReqs[strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("req")))]
+	var res map[string]any
+	if a != nil && a.code == "" {
+		res = map[string]any{"client": a.name, "host": redirectHost(a.redirect), "age": int(time.Since(a.created).Seconds())}
+	}
+	authMu.Unlock()
+	if res == nil {
+		http.Error(w, "Code unbekannt oder abgelaufen – in Claude neu verbinden", http.StatusNotFound)
+		return
+	}
+	writeJSON(w, res)
 }
 
 // GET /oauth/wait?req=… – die Seite fragt, ob die App schon bestätigt hat
@@ -176,6 +322,7 @@ func claudeApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	authMu.Lock()
+	pruneAuth()
 	a := authReqs[strings.ToUpper(strings.TrimSpace(req.Req))]
 	if a == nil || a.code != "" {
 		authMu.Unlock()
@@ -202,17 +349,22 @@ func oauthToken(w http.ResponseWriter, r *http.Request) {
 	}
 	authMu.Unlock()
 	sum := sha256.Sum256([]byte(r.Form.Get("code_verifier")))
-	if a == nil || r.Form.Get("grant_type") != "authorization_code" || a.redirect != r.Form.Get("redirect_uri") ||
+	if a == nil || time.Since(a.created) > 15*time.Minute || r.Form.Get("grant_type") != "authorization_code" || a.redirect != r.Form.Get("redirect_uri") ||
+		(r.Form.Get("client_id") != "" && r.Form.Get("client_id") != a.client) ||
 		base64.RawURLEncoding.EncodeToString(sum[:]) != a.challenge {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(`{"error":"invalid_grant"}`))
+		oauthError(w, http.StatusBadRequest, "invalid_grant", "Code ungültig oder abgelaufen")
 		return
 	}
 	id := randHex(16)
 	token := "kkc_" + id + "." + base64.RawURLEncoding.EncodeToString(a.key)
-	db.Exec(`INSERT INTO claude_tokens(id, user_id, hash, created) VALUES(?,?,?,?)`, id, a.user, hashToken(token), time.Now().Unix())
-	writeJSON(w, map[string]any{"access_token": token, "token_type": "Bearer", "expires_in": 365 * 24 * 3600})
+	// Eine Verbindung je Konto: Ältere Tokens könnten die neue Kurzfassung ohnehin nicht mehr lesen (anderer Schlüssel)
+	db.Exec(`DELETE FROM claude_tokens WHERE user_id=?`, a.user)
+	if _, err := db.Exec(`INSERT INTO claude_tokens(id, user_id, hash, created) VALUES(?,?,?,?)`, id, a.user, hashToken(token), time.Now().Unix()); err != nil {
+		oauthError(w, http.StatusInternalServerError, "server_error", "Speichern fehlgeschlagen")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, map[string]any{"access_token": token, "token_type": "Bearer", "expires_in": int(claudeTokenTTL.Seconds())})
 }
 
 // --- Freigabe aus der App ---
@@ -298,9 +450,10 @@ func claudeAuth(r *http.Request) (int64, []byte, bool) {
 	t := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	id, k, ok := strings.Cut(strings.TrimPrefix(t, "kkc_"), ".")
 	key, err := base64.RawURLEncoding.DecodeString(k)
-	var user int64
+	var user, created int64
 	var hash string
-	if !ok || err != nil || db.QueryRow(`SELECT user_id, hash FROM claude_tokens WHERE id=?`, id).Scan(&user, &hash) != nil || hash != hashToken(t) {
+	if !ok || err != nil || db.QueryRow(`SELECT user_id, hash, created FROM claude_tokens WHERE id=?`, id).Scan(&user, &hash, &created) != nil ||
+		subtle.ConstantTimeCompare([]byte(hash), []byte(hashToken(t))) != 1 || time.Since(time.Unix(created, 0)) > claudeTokenTTL {
 		return 0, nil, false
 	}
 	return user, key, true

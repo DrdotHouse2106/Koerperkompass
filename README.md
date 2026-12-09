@@ -81,6 +81,7 @@ Danach `http://<server-ip>:8080` im Browser öffnen: Dort steht der Kopplungscod
 | `KK_TTS_WAKE_MAC`, `KK_TTS_WAKE_ADDR` | Sprach-PC per Wake-on-LAN wecken, wenn ein Coach startet (MAC-Adresse und Broadcast-Ziel, z. B. `192.168.x.255:9`) |
 | `KK_REELKOCH_URL`, `KK_REELKOCH_TOKEN`, `KK_REELKOCH_HOSTS` | optional: Adresse und API-Token von [Reelkoch](https://github.com/DrdotHouse2106/Reelkoch) (Token unter Reelkoch → Konto) – Rezepte aus Reels/Videos; welche Links als Video gelten (Standard: Facebook, Instagram, TikTok, YouTube – für YouTube in Reelkoch `ERLAUBTE_HOSTS` ergänzen) |
 | `KK_TTS_URL`, `KK_TTS_DIR`, `KK_TTS_VOICES` | Sprachdienste (Piper/Kartoffelbox, durch Komma getrennt, der Reihe nach), Ordner für vorab gerenderte und zwischengespeicherte Sätze, Stimme je Coach-Stil (siehe `tools/tts/LIESMICH.md`) |
+| `KK_CLAUDE_REDIRECTS` | zusätzliche erlaubte Rücksprung-Adressen für den Claude-Connector (durch Komma getrennt, ganze Adresse); Standard: nur Claude (`claude.ai`, `claude.com`) |
 | `KK_TELEMETRY` | `off` schaltet das Weiterleiten anonymer Verbesserungsdaten an die Entwickler ab (nur relevant, wenn Nutzer es in der App freiwillig einschalten) |
 | `KK_TELEMETRY_URL` | Ziel für anonyme Verbesserungsdaten (Standard: Hauptserver des Projekts) |
 | `KK_COLLECT`, `KK_COLLECT_TOKEN` | nur für den Hauptserver: `KK_COLLECT=1` nimmt anonyme Daten an, Abruf mit `GET /api/collect` und `Authorization: Bearer <KK_COLLECT_TOKEN>` |
@@ -237,7 +238,19 @@ oder Beschwerden eintragen.
 
 1. App: Einstellungen → Claude API → **Claude-Connector**, Adresse kopieren (`<KK_PUBLIC_URL>/mcp`).
 2. Claude: Einstellungen → Connectors → Benutzerdefinierten Connector hinzufügen → „Verbinden“.
-3. Auf der Anmeldeseite „In Körperkompass öffnen“ tippen (oder den Code in der App eingeben) und freigeben.
+3. Auf der Anmeldeseite „In Körperkompass öffnen“ tippen (oder den Code in der App eingeben). Die App zeigt, wer anfragt
+   und wohin der Zugang geht (z. B. `claude.ai`); dann freigeben. Nur freigeben, was du gerade selbst gestartet hast.
+
+**Sicherheit:** Der Server gibt Anmeldecodes nur an die Rücksprung-Adressen von Claude heraus
+(`https://claude.ai/api/mcp/auth_callback` und `https://claude.com/api/mcp/auth_callback`); andere Clients werden schon bei
+der Registrierung abgelehnt (steht dann im Server-Protokoll). Weitere Adressen trägst du mit
+`KK_CLAUDE_REDIRECTS` ein (durch Komma getrennt, jeweils die ganze Adresse). Für **Claude Code** (meldet sich über den eigenen
+Rechner mit wechselndem Port an): `KK_CLAUDE_REDIRECTS=http://localhost/callback,http://127.0.0.1/callback` – ein Eintrag
+für `localhost` bzw. `127.0.0.1` ohne Port gilt für jeden Port. Das ist bewusst nicht voreingestellt: An eine solche Adresse
+kann jedes Programm auf dem Rechner dessen gelangen, der die Anmeldung startet.
+Das Zugangstoken gilt ein Jahr; danach in Claude neu verbinden. Eine neue Verbindung ersetzt die alte. „Daten an Claude
+senden“ schaltet die Freigabe nicht von selbst ein – ohne diese Zustimmung gibt die App nichts frei, und wer sie später
+ausschaltet, leert beim nächsten Abgleich die Kurzfassung auf dem Server.
 
 **Verschlüsselung:** Die App erzeugt einen Freigabe-Schlüssel und lädt damit verschlüsselt eine Kurzfassung hoch
 (heute, letzte 7 Tage, Ziele – bei jedem Abgleich neu). Der Schlüssel steckt nur im Zugangstoken, das Claude bekommt;

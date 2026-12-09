@@ -67,7 +67,7 @@ Tippst du unter Einstellungen → Testphase auf „Meine Daten zur Auswertung se
 
 ## Claude-Connector (optional)
 
-Verbindest du Körperkompass mit deiner Claude-App, lädt die App eine Kurzfassung deiner Daten (heute, letzte 7 Tage, Ziele) **verschlüsselt** auf deinen Server. Den Schlüssel bekommt nur Claude als Teil des Zugangstokens; dein Server speichert ihn nicht. Fragt Claude in deinem Auftrag, entschlüsselt der Server die Kurzfassung kurz im Arbeitsspeicher und gibt sie an Claude (Anthropic) weiter – dabei gelten deine Vereinbarungen mit Anthropic für dein Claude-Konto. Einträge, die Claude für dich anlegt, liegen verschlüsselt auf dem Server, bis die App sie übernimmt. „Verbindung trennen“ löscht Kurzfassung, Zugang und Eingangskorb.
+Verbindest du Körperkompass mit deiner Claude-App, lädt die App eine Kurzfassung deiner Daten (heute, letzte 7 Tage, Ziele) **verschlüsselt** auf deinen Server. Den Schlüssel bekommt nur Claude als Teil des Zugangstokens; dein Server speichert ihn nicht. Fragt Claude in deinem Auftrag, entschlüsselt der Server die Kurzfassung kurz im Arbeitsspeicher und gibt sie an Claude (Anthropic) weiter – dabei gelten deine Vereinbarungen mit Anthropic für dein Claude-Konto. Einträge, die Claude für dich anlegt, liegen verschlüsselt auf dem Server, bis die App sie übernimmt. „Verbindung trennen“ löscht Kurzfassung, Zugang und Eingangskorb. Vor dem Freigeben zeigt die App, wer anfragt und wohin der Zugang geht; der Zugang gilt ein Jahr. Die Freigabe setzt deine Zustimmung „Daten an Claude senden“ voraus und schaltet sie nicht von selbst ein; widerrufst du sie, leert die App beim nächsten Abgleich die Kurzfassung auf dem Server.
 
 ## KI-Relais
 
@@ -175,7 +175,7 @@ If you tap “Send my data for analysis” under Settings → Test phase and con
 
 ## Claude connector (optional)
 
-If you connect Körperkompass to your Claude app, the app uploads an **encrypted** summary of your data (today, last 7 days, goals) to your server. Only Claude receives the key, as part of its access token; your server does not store it. When Claude asks on your behalf, the server decrypts the summary briefly in memory and passes it to Claude (Anthropic) under the terms of your Claude account. Entries Claude creates for you are stored encrypted until the app picks them up. “Disconnect” deletes the summary, access and inbox.
+If you connect Körperkompass to your Claude app, the app uploads an **encrypted** summary of your data (today, last 7 days, goals) to your server. Only Claude receives the key, as part of its access token; your server does not store it. When Claude asks on your behalf, the server decrypts the summary briefly in memory and passes it to Claude (Anthropic) under the terms of your Claude account. Entries Claude creates for you are stored encrypted until the app picks them up. “Disconnect” deletes the summary, access and inbox. Before you allow it, the app shows who is asking and where the access goes; access is valid for one year. Allowing requires your consent “Send data to Claude” and never turns it on by itself; if you withdraw it, the app clears the summary on the server at the next sync.
 
 ## AI relay
 

@@ -59,6 +59,7 @@ func routes() http.Handler {
 	m.HandleFunc("GET /oauth/authorize", oauthAuthorize)
 	m.HandleFunc("GET /oauth/wait", oauthWait)
 	m.HandleFunc("POST /oauth/token", oauthToken)
+	m.HandleFunc("GET /api/claude/request", auth(claudeRequest))
 	m.HandleFunc("POST /api/claude/approve", auth(claudeApprove))
 	m.HandleFunc("PUT /api/claude/share", auth(claudeShare))
 	m.HandleFunc("DELETE /api/claude/share", auth(claudeUnshare))

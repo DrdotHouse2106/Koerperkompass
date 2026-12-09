@@ -99,6 +99,12 @@ under Settings → Claude API → Claude connector), then allow it in the app. C
 log food, drinks, weight, mood and symptoms. The summary is encrypted with a share key that only exists in Claude's
 access token; the server decrypts it in memory only while Claude asks.
 
+Security: the server only hands sign-in codes to Claude's callback addresses (`https://claude.ai/api/mcp/auth_callback` and
+`https://claude.com/api/mcp/auth_callback`); other clients are rejected at registration (see the server log). Add further
+addresses with `KK_CLAUDE_REDIRECTS` (comma-separated, full address); for Claude Code use
+`http://localhost/callback,http://127.0.0.1/callback` (a loopback entry without a port matches any port; off by default). Before you allow, the app shows who is asking and where the access goes. The access token
+is valid for one year; a new connection replaces the old one. Allowing never turns on “Send data to Claude” by itself.
+
 ## AI relay (central AI service)
 
 Without your own Claude key you can use AI through a central relay – the same binary in a second role

@@ -36,28 +36,10 @@ func main() {
 		relayKeyCmd(os.Args[2:])
 		return
 	}
-	var err error
-	db, err = sql.Open("sqlite", env("KK_DB", "data/koerperkompass.db")+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
-	if err != nil {
-		log.Fatal(err)
-	}
-	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema); err != nil {
+	if err := openDB(env("KK_DB", "data/koerperkompass.db")); err != nil {
 		log.Fatal("Datenbank: ", err)
 	}
-	db.Exec(`ALTER TABLE codes ADD COLUMN name TEXT NOT NULL DEFAULT ''`) // ältere Datenbanken nachrüsten
-	migrateAppLog()
-	// „Meine Clips“ gibt es nicht mehr: alte Tabelle und Tondateien entfernen
-	db.Exec(`DROP TABLE IF EXISTS clips`)
-	os.RemoveAll(filepath.Join(filepath.Dir(env("KK_DB", "data/koerperkompass.db")), "clips"))
-	migrateUsage()
-	migrateMCP()
-	migrateDebugDump()
-	go translateAll()                                                      // Übungsbibliothek einmal komplett ins Deutsche übersetzen (nur mit ANTHROPIC_API_KEY)
-	db.Exec(`ALTER TABLE users ADD COLUMN vault TEXT NOT NULL DEFAULT ''`) // Ende-zu-Ende-Verschlüsselung
-	if err = migrateFriends(); err != nil {
-		log.Fatal("Datenbank: ", err)
-	}
+	go translateAll() // Übungsbibliothek einmal komplett ins Deutsche übersetzen (nur mit ANTHROPIC_API_KEY)
 
 	// „koerperkompass invite [Name]“ erzeugt einen Kopplungscode für einen neuen Nutzer
 	if len(os.Args) > 1 && os.Args[1] == "invite" {
@@ -83,6 +65,30 @@ func main() {
 	log.Printf("Körperkompass-Server %s lauscht auf %s", version, addr)
 	handler = routes()
 	log.Fatal(http.ListenAndServe(addr, handler))
+}
+
+// openDB öffnet die SQLite-Datei und bringt das Schema auf den aktuellen Stand (auch für die Tests).
+// Alle Schritte sind wiederholbar und verlustfrei – ältere Datenbanken werden nur ergänzt.
+func openDB(path string) error {
+	var err error
+	db, err = sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+	if err != nil {
+		return err
+	}
+	db.SetMaxOpenConns(1)
+	if _, err = db.Exec(schema); err != nil {
+		return err
+	}
+	db.Exec(`ALTER TABLE codes ADD COLUMN name TEXT NOT NULL DEFAULT ''`) // ältere Datenbanken nachrüsten
+	migrateAppLog()
+	// „Meine Clips“ gibt es nicht mehr: alte Tabelle und Tondateien entfernen
+	db.Exec(`DROP TABLE IF EXISTS clips`)
+	os.RemoveAll(filepath.Join(filepath.Dir(path), "clips"))
+	migrateUsage()
+	migrateMCP()
+	migrateDebugDump()
+	db.Exec(`ALTER TABLE users ADD COLUMN vault TEXT NOT NULL DEFAULT ''`) // Ende-zu-Ende-Verschlüsselung
+	return migrateFriends()
 }
 
 const schema = `
