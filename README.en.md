@@ -119,6 +119,8 @@ More devices and family members: *Settings → Server → invite*, or `docker ex
 
 Until it is on the App Store: create the app in App Store Connect (bundle ID `de.drdothouse.koerperkompass`, HealthKit enabled), create an App Store Connect API key, add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` to the GitHub repo, run the “TestFlight (iOS)” workflow and install the build via the TestFlight app. Alternatively build it from Xcode on a Mac. Details in the German [README](README.md#app-auf-dein-iphone-bringen).
 
+Optional phone notification: with the secret `NTFY_URL` (full [ntfy](https://ntfy.sh) address including the topic; plus `NTFY_TOKEN` for a protected topic) the workflow reports at the end of every run whether the build finished or failed. Without `NTFY_URL` these steps are skipped.
+
 ## Modules
 
 | Module | id | Fields |

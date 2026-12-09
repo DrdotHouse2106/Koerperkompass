@@ -316,6 +316,11 @@ Solange die App noch nicht im App Store ist, gibt es zwei Wege:
 
 Danach lädt jeder Push mit Änderungen in `app/` automatisch eine neue Version hoch.
 
+**Meldung aufs Handy (optional):** Mit dem Secret `NTFY_URL` (vollständige [ntfy](https://ntfy.sh)-Adresse samt Thema, z. B.
+`https://ntfy.example.de/mein-thema`) meldet der Workflow am Ende jedes Laufs, ob der Build fertig oder gescheitert ist –
+mit Buildnummer, erster Zeile des Commit-Texts und Link zum Lauf. Ist das Thema geschützt, zusätzlich `NTFY_TOKEN`
+(Zugriffstoken) anlegen. Ohne `NTFY_URL` werden die beiden Schritte übersprungen.
+
 **B) Direkt aus Xcode (Mac nötig):** iPhone per Kabel anschließen, `cd app && xcodegen generate && open Koerperkompass.xcodeproj`,
 Team-ID in `app/Local.xcconfig` eintragen, oben das iPhone als Ziel wählen und ▶︎ drücken. Auf dem iPhone den Entwicklermodus aktivieren
 (*Einstellungen → Datenschutz & Sicherheit → Entwicklermodus*).

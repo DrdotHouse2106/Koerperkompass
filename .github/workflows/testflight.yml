@@ -8,6 +8,9 @@ name: TestFlight (iOS)
 #   ASC_KEY_ID     Key-ID des App-Store-Connect-API-Schlüssels (Rolle Admin oder App Manager)
 #   ASC_ISSUER_ID  Issuer-ID
 #   ASC_KEY_P8     kompletter Inhalt der .p8-Datei
+# Optional – Meldung aufs Handy, wenn ein Lauf fertig oder gescheitert ist (ohne NTFY_URL werden die Schritte übersprungen):
+#   NTFY_URL       vollständige ntfy-Adresse samt Thema, z. B. https://ntfy.example.de/<thema>
+#   NTFY_TOKEN     Zugriffstoken, falls das Thema geschützt ist
 on:
   push:
     branches: [main]
@@ -28,6 +31,8 @@ jobs:
     # neueste Xcode ab 26. Bei langen Wartezeiten vorübergehend auf macos-15 zurück (dort höchstens Xcode 26.2).
     runs-on: macos-26
     timeout-minutes: 30
+    env:
+      MELDEN: ${{ secrets.NTFY_URL != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,3 +99,34 @@ jobs:
       - name: API-Schlüssel entfernen
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
+
+      # Meldung per ntfy. Adresse und Thema stehen nur im Secret; der Commit-Text kommt über die Umgebung, nie direkt ins Skript.
+      - name: Erfolg melden (ntfy)
+        if: success() && env.MELDEN == 'true'
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          BETREFF: ${{ github.event.head_commit.message }}
+        run: |
+          auth=()
+          if [ -n "$NTFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $NTFY_TOKEN"); fi
+          text=$(printf '%s' "$BETREFF" | head -n 1 | cut -c 1-300)
+          curl -fsS --max-time 20 -o /dev/null "${auth[@]}" \
+            -H "Title: TestFlight: Build $GITHUB_RUN_NUMBER fertig" -H "Tags: white_check_mark" \
+            -H "Click: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -d "Körperkompass: ${text:-von Hand gestartet}" "$NTFY_URL" || echo "::warning::ntfy-Meldung fehlgeschlagen"
+
+      - name: Fehlschlag melden (ntfy)
+        if: (failure() || cancelled()) && env.MELDEN == 'true'
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          BETREFF: ${{ github.event.head_commit.message }}
+        run: |
+          auth=()
+          if [ -n "$NTFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $NTFY_TOKEN"); fi
+          text=$(printf '%s' "$BETREFF" | head -n 1 | cut -c 1-300)
+          curl -fsS --max-time 20 -o /dev/null "${auth[@]}" \
+            -H "Title: TestFlight: Build $GITHUB_RUN_NUMBER GESCHEITERT" -H "Tags: x" -H "Priority: high" \
+            -H "Click: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -d "Körperkompass: ${text:-von Hand gestartet} – Protokoll über den Link" "$NTFY_URL" || echo "::warning::ntfy-Meldung fehlgeschlagen"
