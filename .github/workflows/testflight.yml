@@ -1,6 +1,7 @@
 name: TestFlight (iOS)
 
 # Baut die iOS-App bei Änderungen in app/ und lädt sie zu App Store Connect bzw. TestFlight hoch.
+# Davor läuft ein Schnelltest auf Linux; scheitert er, startet der macOS-Lauf gar nicht erst.
 # Zusätzlich von Hand startbar (Actions → „TestFlight (iOS)“ → „Run workflow“).
 #
 # Benötigte Secrets (Settings → Secrets and variables → Actions):
@@ -25,8 +26,56 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Schnelltest auf Linux (rund zwei Minuten): fängt Tippfehler, einen kaputten Textkatalog und Fehler in der
+  # Rechenlogik ab, bevor der teure macOS-Lauf startet. Geprüft wird nur, was ohne Xcode geht – ob die App baut,
+  # zeigt weiterhin erst der zweite Job. SWIFT ist die Version des Swift-Images (hub.docker.com/_/swift).
+  vorab:
+    name: Schnelltest (Syntax, Textkatalog, Rechenlogik)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MELDEN: ${{ secrets.NTFY_URL != '' }}
+      SWIFT: '6.1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Textkatalog prüfen
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          cat = json.load(open("app/Koerperkompass/Localizable.xcstrings", encoding="utf-8"))
+          ohne = [k for k, v in cat["strings"].items() if k.strip() and "en" not in v.get("localizations", {}) and v.get("shouldTranslate", True)]
+          print(f"{len(cat['strings'])} Texte, {len(ohne)} ohne englische Übersetzung")
+          for k in ohne[:20]:
+              print("::warning::Ohne englische Übersetzung:", k[:80])
+          PY
+
+      - name: Swift-Syntax prüfen
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "swift:$SWIFT" bash -c \
+            "find app/Koerperkompass -name '*.swift' -print0 | xargs -0 swiftc -frontend -parse"
+
+      - name: Rechenlogik testen
+        run: docker run --rm -v "$PWD:/src" -w /src "swift:$SWIFT" swift test --package-path app/KernTests
+
+      - name: Fehlschlag melden (ntfy)
+        if: failure() && env.MELDEN == 'true'
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          BETREFF: ${{ github.event.head_commit.message }}
+        run: |
+          auth=()
+          if [ -n "$NTFY_TOKEN" ]; then auth=(-H "Authorization: Bearer $NTFY_TOKEN"); fi
+          text=$(printf '%s' "$BETREFF" | head -n 1 | cut -c 1-300)
+          curl -fsS --max-time 20 -o /dev/null "${auth[@]}" \
+            -H "Title: TestFlight: Schnelltest GESCHEITERT (kein Build)" -H "Tags: x" -H "Priority: high" \
+            -H "Click: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -d "Körperkompass: ${text:-von Hand gestartet} – Protokoll über den Link" "$NTFY_URL" || echo "::warning::ntfy-Meldung fehlgeschlagen"
+
   ios:
     name: Bauen und zu TestFlight hochladen
+    needs: vorab
     # macos-26 bringt Xcode 27 mit – Apple verlangt ab April 2027 das iOS-27-SDK (ITMS-90725). Gewählt wird das
     # neueste Xcode ab 26. Bei langen Wartezeiten vorübergehend auf macos-15 zurück (dort höchstens Xcode 26.2).
     runs-on: macos-26
@@ -45,11 +94,31 @@ jobs:
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
+      # XcodeGen kommt aus dem Zwischenspeicher statt bei jedem Lauf über Homebrew. Für eine neuere Version die
+      # Zahl im Schlüssel erhöhen. Klappt das Laden nicht, installiert der nächste Schritt wie bisher über Homebrew.
+      - name: XcodeGen aus dem Zwischenspeicher
+        id: xcodegen
+        uses: actions/cache@v4
+        with:
+          path: ~/xcodegen
+          key: xcodegen-1
+
+      - name: XcodeGen laden
+        if: steps.xcodegen.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --max-time 120 -o "$RUNNER_TEMP/xcodegen.zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip \
+            && unzip -q "$RUNNER_TEMP/xcodegen.zip" -d ~ || echo "::warning::XcodeGen ließ sich nicht laden – weiter mit Homebrew"
+
       - name: Xcode-Projekt erzeugen (XcodeGen)
         working-directory: app
         run: |
-          brew install xcodegen
-          xcodegen generate
+          if [ -x ~/xcodegen/bin/xcodegen ] && ~/xcodegen/bin/xcodegen generate; then
+            ~/xcodegen/bin/xcodegen --version
+          else
+            brew install xcodegen
+            xcodegen generate
+          fi
 
       - name: API-Schlüssel ablegen
         env:
