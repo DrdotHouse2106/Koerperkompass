@@ -109,7 +109,8 @@ func routes() http.Handler {
 	m.HandleFunc("POST /api/telemetry", auth(telemetry))
 	m.HandleFunc("POST /api/collect", collect)
 	m.HandleFunc("GET /api/collect", collectExport)
-	return http.MaxBytesHandler(m, 20<<20)
+	// Protokoll innen: MaxBytesHandler reicht eine Kopie der Anfrage weiter, die Route steht nur dort
+	return http.MaxBytesHandler(logged(m), 20<<20)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

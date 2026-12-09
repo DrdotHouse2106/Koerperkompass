@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Körperkompass
 
-*Stand: November 2026* · [English version below](#privacy-policy--körperkompass)
+*Stand: Dezember 2026* · [English version below](#privacy-policy--körperkompass)
 
 ## Kurz gesagt
 
@@ -69,13 +69,21 @@ Tippst du unter Einstellungen → Testphase auf „Meine Daten zur Auswertung se
 
 Verbindest du Körperkompass mit deiner Claude-App, lädt die App eine Kurzfassung deiner Daten (heute, letzte 7 Tage, Ziele) **verschlüsselt** auf deinen Server. Den Schlüssel bekommt nur Claude als Teil des Zugangstokens; dein Server speichert ihn nicht. Fragt Claude in deinem Auftrag, entschlüsselt der Server die Kurzfassung kurz im Arbeitsspeicher und gibt sie an Claude (Anthropic) weiter – dabei gelten deine Vereinbarungen mit Anthropic für dein Claude-Konto. Einträge, die Claude für dich anlegt, liegen verschlüsselt auf dem Server, bis die App sie übernimmt. „Verbindung trennen“ löscht Kurzfassung, Zugang und Eingangskorb. Vor dem Freigeben zeigt die App, wer anfragt und wohin der Zugang geht; der Zugang gilt ein Jahr. Die Freigabe setzt deine Zustimmung „Daten an Claude senden“ voraus und schaltet sie nicht von selbst ein; widerrufst du sie, leert die App beim nächsten Abgleich die Kurzfassung auf dem Server.
 
+## Sprachausgabe vom Server (optional)
+
+Hat der Betreiber eine Sprachausgabe eingerichtet, schickt die App die Texte, die ein Coach vorlesen soll, an deinen Server; der lässt sie von einem Sprachdienst im eigenen Netz sprechen. Die fertigen Tondateien speichert der Server **unverschlüsselt** zwischen, damit derselbe Satz nicht zweimal gerendert wird – ohne Namen oder Kennung, aber wer Zugriff auf den Server hat, kann sie anhören. Sie werden nach 14 Tagen gelöscht, und der Zwischenspeicher bleibt unter 300 MB (das Älteste geht zuerst); der Betreiber kann beides ändern oder das Speichern ganz abschalten. Mit „Nur auf diesem iPhone speichern“ wird nichts zwischengespeichert. Auf dem iPhone liegen vorgelesene Töne im Zwischenspeicher der App (höchstens 150 MB, nach 30 Tagen ohne Nutzung gelöscht, beim Trennen der Verbindung alle).
+
+## Sicherungen und Protokoll des Servers
+
+Dein Server legt jede Nacht eine Sicherung seiner Datenbank im eigenen Datenordner ab und behält die letzten 7 (einstellbar, abschaltbar). Was du löschst, ist deshalb dort noch bis zu 7 Tage enthalten – Einträge und Profil wie in der Datenbank nur verschlüsselt. Im Protokoll des Servers steht je Anfrage nur, welche Funktion aufgerufen wurde, mit Status und Dauer: keine Inhalte, keine Zugangs-Tokens, keine IP-Adressen.
+
 ## KI-Relais
 
 Nutzt dein Server statt eines eigenen Claude-Schlüssels ein KI-Relais, laufen die Anfragen an Claude zusätzlich über dieses Relais. Das Relais leitet sie nur weiter und speichert keine Inhalte – nur Relais-Schlüssel, Guthaben und Tokenzahlen pro Tag und Modell.
 
 ## KI-Verbrauch
 
-Dein Server zählt bei jeder Claude-Anfrage nur die Anzahl der Tokens (pro Tag und Modell), keine Inhalte. Du siehst den Verbrauch in den Einstellungen unter „KI-Verbrauch“.
+Dein Server zählt bei jeder Claude-Anfrage nur die Anzahl der Tokens (pro Tag und Modell), keine Inhalte. Du siehst den Verbrauch in den Einstellungen unter „KI-Verbrauch“. Aus derselben Zählung ergibt sich die Tagesgrenze für KI-Anfragen, die der Betreiber festlegt.
 
 ## Ende-zu-Ende-Verschlüsselung (immer an)
 
@@ -83,7 +91,7 @@ Einträge und Profil werden **auf dem iPhone verschlüsselt** (AES-GCM mit einem
 
 ## Nur auf dem iPhone (optional)
 
-Unter Einstellungen → Speicherort kannst du „Nur auf diesem iPhone speichern“ einschalten. Dann löscht dein Server alle gespeicherten Einträge, dein Profil, deine Spielerkarte und das Protokoll und speichert nichts mehr davon; auch gesprochene Antworten werden dort nicht zwischengespeichert. Er leitet nur noch Anfragen an Claude (mit deiner Zustimmung) und an die Sprachausgabe weiter. Sicherungen des Servers (falls der Betreiber welche anlegt) enthalten die Daten noch, bis sie überschrieben werden; für eine sofortige Löschung auch dort wende dich an den Betreiber deines Servers. Deine Daten liegen dann nur auf dem iPhone (und in dessen Backup). Schaltest du es wieder aus, wird alles erneut hochgeladen.
+Unter Einstellungen → Speicherort kannst du „Nur auf diesem iPhone speichern“ einschalten. Dann löscht dein Server alle gespeicherten Einträge, dein Profil, deine Spielerkarte und das Protokoll und speichert nichts mehr davon; auch gesprochene Antworten werden dort nicht zwischengespeichert. Er leitet nur noch Anfragen an Claude (mit deiner Zustimmung) und an die Sprachausgabe weiter. Sicherungen des Servers (die eingebauten nächtlichen bis zu 7 Tage, dazu eigene des Betreibers) enthalten die Daten noch, bis sie überschrieben werden; für eine sofortige Löschung auch dort wende dich an den Betreiber deines Servers. Deine Daten liegen dann nur auf dem iPhone (und in dessen Backup). Schaltest du es wieder aus, wird alles erneut hochgeladen.
 
 ## Speicherung und Löschung
 
@@ -108,7 +116,7 @@ Fragen zur App: [GitHub Issues](https://github.com/DrdotHouse2106/Koerperkompass
 
 # Privacy Policy – Körperkompass
 
-*Last updated: November 2026*
+*Last updated: December 2026*
 
 ## In short
 
@@ -177,13 +185,21 @@ If you tap “Send my data for analysis” under Settings → Test phase and con
 
 If you connect Körperkompass to your Claude app, the app uploads an **encrypted** summary of your data (today, last 7 days, goals) to your server. Only Claude receives the key, as part of its access token; your server does not store it. When Claude asks on your behalf, the server decrypts the summary briefly in memory and passes it to Claude (Anthropic) under the terms of your Claude account. Entries Claude creates for you are stored encrypted until the app picks them up. “Disconnect” deletes the summary, access and inbox. Before you allow it, the app shows who is asking and where the access goes; access is valid for one year. Allowing requires your consent “Send data to Claude” and never turns it on by itself; if you withdraw it, the app clears the summary on the server at the next sync.
 
+## Speech output from the server (optional)
+
+If the operator has set up speech output, the app sends the texts a coach should read aloud to your server, which has them spoken by a speech service in its own network. The server caches the resulting audio files **unencrypted** so the same sentence is not rendered twice – without a name or identifier, but anyone with access to the server can listen to them. They are deleted after 14 days and the cache stays below 300 MB (oldest first); the operator can change both or turn caching off. With “Store only on this iPhone” nothing is cached. On the iPhone, spoken audio is kept in the app's cache (at most 150 MB, deleted after 30 days without use, all of it when you disconnect).
+
+## Server backups and log
+
+Every night your server stores a backup of its database in its own data folder and keeps the last 7 (configurable, can be turned off). What you delete is therefore still contained there for up to 7 days – entries and profile only encrypted, as in the database. The server log records per request only which function was called, with status and duration: no content, no access tokens, no IP addresses.
+
 ## AI relay
 
 If your server uses an AI relay instead of its own Claude key, Claude requests additionally pass through that relay. It only forwards them and stores no content – only relay keys, credit and token counts per day and model.
 
 ## AI usage
 
-For every Claude request your server counts only the number of tokens (per day and model), no content. You can see it in Settings under “AI usage”.
+For every Claude request your server counts only the number of tokens (per day and model), no content. You can see it in Settings under “AI usage”. The same count drives the daily limit for AI requests set by the operator.
 
 ## End-to-end encryption (always on)
 
@@ -191,7 +207,7 @@ Entries and profile are **encrypted on the iPhone** (AES-GCM with a random 256-b
 
 ## iPhone only (optional)
 
-Under Settings → Storage you can turn on “Store only on this iPhone”. Your server then deletes all stored entries, your profile, your player card and the log, and stores none of it any more; spoken replies are not cached there either. It only forwards requests to Claude (with your consent) and to speech output. Server backups (if the operator makes any) still contain the data until they are overwritten; for immediate deletion there too, contact your server's operator. Your data then lives only on the iPhone (and its backup). If you turn it off again, everything is uploaded again.
+Under Settings → Storage you can turn on “Store only on this iPhone”. Your server then deletes all stored entries, your profile, your player card and the log, and stores none of it any more; spoken replies are not cached there either. It only forwards requests to Claude (with your consent) and to speech output. Server backups (the built-in nightly ones for up to 7 days, plus the operator's own) still contain the data until they are overwritten; for immediate deletion there too, contact your server's operator. Your data then lives only on the iPhone (and its backup). If you turn it off again, everything is uploaded again.
 
 ## Storage and deletion
 

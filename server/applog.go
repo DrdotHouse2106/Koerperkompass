@@ -71,6 +71,10 @@ func truncate(s string, n int) string {
 // Pro Nutzer nur die neueste Kopie, nach 14 Tagen gelöscht, jederzeit löschbar. Nie weitergeleitet.
 func migrateDebugDump() {
 	db.Exec(`CREATE TABLE IF NOT EXISTS debug_dump (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL)`)
+}
+
+// pruneDebugDump löscht lesbare Kopien nach 14 Tagen (täglich, siehe daily.go)
+func pruneDebugDump() {
 	db.Exec(`DELETE FROM debug_dump WHERE created < ?`, time.Now().AddDate(0, 0, -14).Unix())
 }
 

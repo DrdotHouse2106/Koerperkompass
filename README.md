@@ -82,6 +82,9 @@ Danach `http://<server-ip>:8080` im Browser öffnen: Dort steht der Kopplungscod
 | `KK_TTS_WAKE_MAC`, `KK_TTS_WAKE_ADDR` | Sprach-PC per Wake-on-LAN wecken, wenn ein Coach startet (MAC-Adresse und Broadcast-Ziel, z. B. `192.168.x.255:9`) |
 | `KK_REELKOCH_URL`, `KK_REELKOCH_TOKEN`, `KK_REELKOCH_HOSTS` | optional: Adresse und API-Token von [Reelkoch](https://github.com/DrdotHouse2106/Reelkoch) (Token unter Reelkoch → Konto) – Rezepte aus Reels/Videos; welche Links als Video gelten (Standard: Facebook, Instagram, TikTok, YouTube – für YouTube in Reelkoch `ERLAUBTE_HOSTS` ergänzen) |
 | `KK_TTS_URL`, `KK_TTS_DIR`, `KK_TTS_VOICES` | Sprachdienste (Piper/Kartoffelbox, durch Komma getrennt, der Reihe nach), Ordner für vorab gerenderte und zwischengespeicherte Sätze, Stimme je Coach-Stil (siehe `tools/tts/LIESMICH.md`) |
+| `KK_TTS_CACHE_DAYS`, `KK_TTS_CACHE_MB` | Zwischenspeicher für live gesprochene Antworten (Unterordner `cache` im Tonordner): Dateien werden nach so vielen Tagen gelöscht (Standard `14`, `0` = gar nicht speichern) und der Ordner bleibt unter dieser Größe (Standard `300` MB, das Älteste geht zuerst). Vorab gerenderte Sätze bleiben unberührt |
+| `KK_BACKUP_KEEP` | so viele nächtliche Sicherungen der Datenbank bleiben im Ordner `backup` neben der Datenbank (Standard `7`, `0` = keine Sicherung) |
+| `KK_ACCESS_LOG` | `off` schreibt nur noch Serverfehler ins Protokoll. Sonst je Anfrage eine Zeile mit Route, Status und Dauer – ohne Inhalte, Tokens, Kennungen oder IP-Adressen |
 | `KK_CLAUDE_REDIRECTS` | zusätzliche erlaubte Rücksprung-Adressen für den Claude-Connector (durch Komma getrennt, ganze Adresse); Standard: nur Claude (`claude.ai`, `claude.com`) |
 | `KK_TELEMETRY` | `off` schaltet das Weiterleiten anonymer Verbesserungsdaten an die Entwickler ab (nur relevant, wenn Nutzer es in der App freiwillig einschalten) |
 | `KK_TELEMETRY_URL` | Ziel für anonyme Verbesserungsdaten (Standard: Hauptserver des Projekts) |
@@ -229,10 +232,19 @@ Alternativ ohne offenen Port: VPN (WireGuard, Tailscale) und die Adresse im VPN 
 
 Alle Daten liegen in **einer SQLite-Datei** (`data/koerperkompass.db`, dazu ggf. `-wal`/`-shm`).
 
-- **Einfach:** Container kurz stoppen und den Ordner `data/` kopieren:
+- **Eingebaut:** Der Server legt jede Nacht gegen 3 Uhr (und beim Start, falls heute noch keine da ist) eine vollständige
+  Kopie unter `data/backup/koerperkompass-JJJJ-MM-TT.db` ab und behält die neuesten 7 (`KK_BACKUP_KEEP`). Das schützt
+  vor einer beschädigten Datei oder einem Fehlgriff – **nicht** vor dem Ausfall der Platte: Kopiere den Ordner
+  `data/backup/` regelmäßig auf ein anderes Gerät.
+- **Von Hand:** Container kurz stoppen und den Ordner `data/` kopieren:
   `docker compose stop && cp -a data backup-$(date +%F) && docker compose start`
 - **Im laufenden Betrieb:** `sqlite3 data/koerperkompass.db ".backup backup.db"`
-- **Pro Nutzer als JSON:** in der App unter *Einstellungen → Daten → Export*, oder per API `GET /api/export`.
+- **Zurückspielen:** Container stoppen, die gewünschte Sicherung als `data/koerperkompass.db` ablegen (vorhandene
+  `-wal`/`-shm`-Dateien löschen), Container starten.
+
+Einträge und Profil sind in jeder Sicherung **Ende-zu-Ende-verschlüsselt** – lesbar nur mit dem Schlüssel aus der App
+(iCloud-Schlüsselbund, Wiederherstellungsschlüssel oder Passwort). Das gilt auch für `GET /api/export`: Es liefert die
+verschlüsselten Einträge eines Nutzers. Eine **lesbare** Kopie gibt es nur in der App unter *Einstellungen → Daten → Export*.
 
 ---
 
@@ -399,7 +411,7 @@ Alle Endpunkte außer `status`, `modules` und `pair` brauchen `Authorization: Be
 | GET | `/api/entries?since=<rev>&limit=<n>` | Einträge seit Revision (Abgleich), in Seiten: `{entries, more, next}` – höchstens `limit` (bis 1000) Einträge und rund 4 MB je Seite, weiter mit `since=next`, solange `more`. Ohne `limit` (ältere App-Versionen) alles auf einmal als Liste |
 | POST | `/api/entries` | Einträge anlegen/ändern/löschen (`deleted: true`), nur verschlüsselt (sonst 422). `rev` ist ein fortlaufender Zähler des Servers |
 | GET/PUT | `/api/vault` | Tresor: der verschlüsselte Datenschlüssel. Ein anderer Tresor ersetzt einen vorhandenen nur bei leerem Konto (sonst 409) |
-| GET/POST | `/api/export`, `/api/import` | alles als JSON |
+| GET/POST | `/api/export`, `/api/import` | alle Einträge und das Profil eines Nutzers als JSON – so verschlüsselt, wie sie auf dem Server liegen |
 | POST | `/api/ai/photo`, `/api/ai/analysis`, `/api/ai/plan`, `/api/ai/next`, `/api/ai/coach`, `/api/ai/motivation`, `/api/ai/voice`, `/api/ai/meal` | nur mit `ANTHROPIC_API_KEY` |
 | PUT | `/api/card` | eigene Spielerkarte (nur Spielwerte) |
 | POST/GET/DELETE | `/api/friends/link`, `/api/friends`, `/api/friends/{id}` | Freundschaftslink, Freund hinzufügen, Freunde abrufen, beenden |

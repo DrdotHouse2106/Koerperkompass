@@ -62,11 +62,80 @@ func main() {
 		log.Print("Kein ANTHROPIC_API_KEY gesetzt – nur lokale Auswertung")
 	}
 
+	go runDaily() // aufräumen und sichern: jetzt und jede Nacht, siehe daily.go
 	addr := ":" + env("PORT", "8080")
 	log.Printf("Körperkompass-Server %s lauscht auf %s", version, addr)
 	handler = routes()
-	log.Fatal(http.ListenAndServe(addr, handler))
+	log.Fatal(serve(addr, handler))
 }
+
+// serve startet den HTTP-Server mit Zeitlimits: gegen hängende und absichtlich langsame Verbindungen, aber mit
+// genug Luft für große Uploads über Mobilfunk und für lange Antworten (Claude bis 5 Minuten je Aufruf, Rezepte
+// mit mehreren Aufrufen, Sprachausgabe bis 60 Sekunden).
+func serve(addr string, h http.Handler) error {
+	return (&http.Server{Addr: addr, Handler: h,
+		ReadHeaderTimeout: 15 * time.Second,
+		ReadTimeout:       5 * time.Minute,
+		WriteTimeout:      10 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+	}).ListenAndServe()
+}
+
+// logged schreibt je Anfrage eine Zeile ins Protokoll: Methode und Route (das Muster, nicht die aufgerufene
+// Adresse – so stehen weder Codes noch Kennungen darin), Status, Dauer und Größe der Antwort. Keine Inhalte,
+// keine Tokens, keine IP-Adressen. Bei Serverfehlern (ab 500) zusätzlich der Anfang der Fehlermeldung.
+// KK_ACCESS_LOG=off lässt nur die Fehlerzeilen übrig.
+func logged(next http.Handler) http.Handler {
+	quiet := env("KK_ACCESS_LOG", "") == "off"
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lw := &logWriter{ResponseWriter: w}
+		start := time.Now()
+		next.ServeHTTP(lw, r)
+		if lw.status == 0 {
+			lw.status = http.StatusOK
+		}
+		if quiet && lw.status < 500 {
+			return
+		}
+		route := r.Pattern // vom Router gesetzt, z. B. „GET /api/devices/{id}“
+		if route == "" {
+			route = r.Method + " (keine Route)"
+		}
+		line := fmt.Sprintf("%s → %d (%d ms, %d B)", route, lw.status, time.Since(start).Milliseconds(), lw.size)
+		if len(lw.msg) > 0 {
+			line += ": " + strings.TrimSpace(strings.ToValidUTF8(string(lw.msg), ""))
+		}
+		log.Print(line)
+	})
+}
+
+type logWriter struct {
+	http.ResponseWriter
+	status, size int
+	msg          []byte // Anfang der Fehlermeldung bei Status ab 500
+}
+
+func (w *logWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *logWriter) Write(b []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	if w.status >= 500 && len(w.msg) < 300 {
+		w.msg = append(w.msg, b[:min(len(b), 300-len(w.msg))]...)
+	}
+	n, err := w.ResponseWriter.Write(b)
+	w.size += n
+	return n, err
+}
+
+// Unwrap: damit http.ResponseController (und damit Flush, Fristen) weiter den echten Writer erreicht
+func (w *logWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // openDB öffnet die SQLite-Datei und bringt das Schema auf den aktuellen Stand (auch für die Tests).
 // Alle Schritte sind wiederholbar und verlustfrei – ältere Datenbanken werden nur ergänzt.

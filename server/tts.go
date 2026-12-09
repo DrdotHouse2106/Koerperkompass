@@ -6,7 +6,9 @@ package main
 //    (Standard: Ordner „tts“ neben der Datenbank) als <sha256(persona|text)>.wav – sie werden sofort geliefert.
 // 2. Sonst wird der Text live erzeugt: KK_TTS_URL enthält einen oder mehrere Sprachdienste (durch Komma getrennt),
 //    die der Reihe nach probiert werden – z. B. zuerst Kartoffelbox auf dem GPU-Rechner (tools/tts/kartoffelbox_server.py),
-//    dann Piper auf enten. Das Ergebnis wird im selben Ordner zwischengespeichert.
+//    dann Piper auf enten. Das Ergebnis wird im Unterordner „cache“ zwischengespeichert – unverschlüsselt, höchstens
+//    KK_TTS_CACHE_DAYS Tage (Standard 14, 0 = gar nicht) und KK_TTS_CACHE_MB Megabyte (Standard 300); aufgeräumt
+//    wird täglich (pruneTTS in daily.go). Vorab erzeugte Dateien bleiben unberührt.
 //    Ohne Dienst und ohne vorab erzeugte Datei: 404 – die App nimmt dann die iPhone-Stimme.
 //
 // An jeden Dienst geht {"text", "persona", "voice", "speaker", "length_scale"}: Piper nutzt voice/speaker/length_scale,
@@ -73,6 +75,9 @@ func ttsDir() string {
 	return env("KK_TTS_DIR", filepath.Join(filepath.Dir(env("KK_DB", "data/koerperkompass.db")), "tts"))
 }
 
+// ttsCacheDir: zwischengespeicherte Antworten, getrennt von den vorab gerenderten Sätzen (nur hier wird aufgeräumt)
+func ttsCacheDir() string { return filepath.Join(ttsDir(), "cache") }
+
 // TTSKey: Dateiname für einen Satz – identisch im Vorab-Skript tools/tts/vorab.py
 func ttsKey(persona, text string) string {
 	h := sha256.Sum256([]byte(persona + "|" + text))
@@ -120,12 +125,14 @@ func tts(w http.ResponseWriter, r *http.Request) {
 	if _, ok := ttsVoices()[req.Persona]; !ok {
 		req.Persona = "coach"
 	}
-	file := filepath.Join(ttsDir(), ttsKey(req.Persona, req.Text)+".wav")
-	if data, err := os.ReadFile(file); err == nil {
-		w.Header().Set("Content-Type", "audio/wav")
-		w.Header().Set("X-KK-TTS-Final", "1") // endgültige Fassung – darf auf dem iPhone zwischengespeichert werden
-		w.Write(data)
-		return
+	name := ttsKey(req.Persona, req.Text) + ".wav"
+	for _, dir := range []string{ttsDir(), ttsCacheDir()} { // erst vorab gerendert, dann zwischengespeichert
+		if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil {
+			w.Header().Set("Content-Type", "audio/wav")
+			w.Header().Set("X-KK-TTS-Final", "1") // endgültige Fassung – darf auf dem iPhone zwischengespeichert werden
+			w.Write(data)
+			return
+		}
 	}
 	services := strings.FieldsFunc(env("KK_TTS_URL", ""), func(c rune) bool { return c == ',' || c == ' ' })
 	if len(services) == 0 {
@@ -160,8 +167,8 @@ func tts(w http.ResponseWriter, r *http.Request) {
 	}
 	// Nur die bevorzugte Stimme dauerhaft speichern – Rückfall-Töne (z. B. Piper, solange Kartoffelbox schläft) nicht
 	if best && !req.Private {
-		if os.MkdirAll(ttsDir(), 0o750) == nil {
-			os.WriteFile(file, data, 0o640)
+		if envInt("KK_TTS_CACHE_DAYS", 14) > 0 && os.MkdirAll(ttsCacheDir(), 0o750) == nil {
+			os.WriteFile(filepath.Join(ttsCacheDir(), name), data, 0o640)
 		}
 		w.Header().Set("X-KK-TTS-Final", "1")
 	}

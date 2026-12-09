@@ -9,6 +9,13 @@ Der Körperkompass-Server (`POST /api/tts`, siehe `server/tts.go`) liefert:
 2. sonst **live** von den Diensten in `KK_TTS_URL` (der Reihe nach, durch Komma getrennt), Ergebnis wird zwischengespeichert,
 3. sonst nichts – dann spricht die App mit der iPhone-Stimme.
 
+**Zwischenspeicher:** Live gesprochene Antworten liegen im Unterordner `cache` des Tonordners. Der Server räumt ihn jede
+Nacht auf: Dateien älter als `KK_TTS_CACHE_DAYS` Tage (Standard 14) werden gelöscht, über `KK_TTS_CACHE_MB` (Standard
+300) geht das Älteste zuerst; `KK_TTS_CACHE_DAYS=0` speichert nichts. Die vorab gerenderten Sätze direkt im Tonordner
+bleiben unberührt. Server vor Dezember 2026 haben beides im selben Ordner abgelegt – diese älteren Dateien lassen sich
+nicht unterscheiden und bleiben liegen. Wer sie loswerden will: Tonordner leeren und die festen Sätze mit `vorab.py`
+neu rendern.
+
 ## Piper (schnell, läuft auf jeder CPU)
 
 ```bash

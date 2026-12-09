@@ -184,5 +184,5 @@ func runRelay() {
 	m.HandleFunc("GET /v1/balance", relayBalance)
 	addr := env("RELAY_ADDR", ":8090")
 	log.Printf("KI-Relais %s auf %s", version, addr)
-	log.Fatal(http.ListenAndServe(addr, m))
+	log.Fatal(serve(addr, m)) // mit Zeitlimits, siehe main.go
 }
