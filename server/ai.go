@@ -159,12 +159,11 @@ Sprache: ` + langName(req.Lang) + `.`
 	writeObject(w, out)
 }
 
-// aiAnalysis erstellt die Kompass-Auswertung über die aktiven Module.
-// „local“ enthält die lokal berechneten Kennzahlen der App (z. B. Health-Werte, die nicht auf dem Server liegen).
+// aiAnalysis erstellt die Kompass-Auswertung. Die Kennzahlen berechnet die App („local“) – der Server kann die
+// Einträge nicht lesen, sie liegen hier nur Ende-zu-Ende-verschlüsselt.
 func aiAnalysis(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Days    int
-		Modules []string
 		Profile string
 		Local   string
 		Lang    string
@@ -175,25 +174,12 @@ func aiAnalysis(w http.ResponseWriter, r *http.Request) {
 	if req.Days <= 0 || req.Days > 366 {
 		req.Days = 30
 	}
-	if len(req.Modules) > 50 {
-		req.Modules = req.Modules[:50]
-	}
-	from := time.Now().AddDate(0, 0, -req.Days).Format("2006-01-02")
-	var b strings.Builder
-	for _, id := range req.Modules {
-		m := moduleByID(id)
-		if m == nil {
-			continue
-		}
-		es, _ := queryEntries(`user_id=? AND module=? AND deleted=0 AND date>=?`, uid(r), id, from)
-		b.WriteString(m.Summary(es))
-	}
 	system := `Du bist ein freundlicher Gesundheits-Coach in einer Tracking-App. Werte die Daten der letzten Tage aus:
 erkenne Muster und Zusammenhänge (z. B. Schlaf und Kalorien), bewerte die Zielerreichung und mache 3–5 konkrete, kleine Vorschläge.
 Bleib vorsichtig: keine Diagnosen, keine Medikamente; bei auffälligen Werten Rücksprache mit Ärztin oder Arzt empfehlen.
 Schreibe kurz, verständlich, in Markdown, auf ` + langName(req.Lang) + `.`
 	prompt := "Zeitraum: letzte " + strconv.Itoa(req.Days) + " Tage\n\nProfil und Ziele:\n" + req.Profile +
-		"\n\nDaten vom Server:\n" + b.String() + "\nKennzahlen aus der App:\n" + req.Local
+		"\n\nKennzahlen aus der App:\n" + req.Local
 	out, err := ask(r.Context(), system, anthropic.BetaOutputConfigEffortMedium, anthropic.NewBetaTextBlock(prompt))
 	if err != nil {
 		aiFail(w, err)
@@ -520,7 +506,7 @@ func aiMeal(w http.ResponseWriter, r *http.Request) {
 		Text, Lang, Hint, History, Now, Image string   // Image: optional JPEG (Base64) vom Teller oder der Packung
 		Images                                []string // mehrere Fotos (z. B. Teller und Packungen) – zusammen ausgewertet
 	}
-	if !requireAI(w) || !readJSON(w, r, &req) {
+	if !requireAI(w) || !readJSON(w, r, &req) || tooLong(w, lim{"history", req.History, 60000}) {
 		return
 	}
 	if req.Image != "" {
