@@ -41,12 +41,9 @@ extension ParsedFood {
                 ]))
                 continue
             }
-            context.insert(Entry(module: "nutrition", date: day, values: [
+            state.addMeal([
                 "meal": f.meal.rawValue, "name": name, "kcal": f.kcal, "protein": f.protein, "carbs": f.carbs, "fat": f.fat, "time": time,
-            ]))
-            if state.healthEnabled && day == Day.today {
-                Health.saveMeal(name: name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat)
-            }
+            ], day: day, context)
         }
         state.changed(context)
     }
@@ -219,7 +216,7 @@ struct MealInputSection: View {
                                         v["meal"] = meal.rawValue
                                         v["time"] = day == Day.today && meal == Meal.now ? Day.now : meal.defaultTime
                                         v.removeValue(forKey: "photo")
-                                        context.insert(Entry(module: "nutrition", date: day, values: v))
+                                        state.addMeal(v, day: day, context)
                                         state.changed(context)
                                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                                     }

@@ -494,11 +494,7 @@ private struct EatSheet: View {
         let name = (entry.text("title") ?? "") + (portions == 1 ? "" : " (\(portions.short) Portionen)")
         var v: [String: Any] = ["meal": meal.rawValue, "name": name]
         for k in ["kcal", "protein", "carbs", "fat"] { if let x = entry.num(k) { v[k] = x * portions } }
-        context.insert(Entry(module: "nutrition", values: v))
-        if state.healthEnabled {
-            Health.saveMeal(name: name, kcal: v["kcal"] as? Double ?? 0, protein: v["protein"] as? Double ?? 0,
-                            carbs: v["carbs"] as? Double ?? 0, fat: v["fat"] as? Double ?? 0)
-        }
+        state.addMeal(v, context)
         state.changed(context)
         dismiss()
     }

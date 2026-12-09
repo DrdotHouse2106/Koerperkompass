@@ -252,10 +252,7 @@ private struct FoodEditor: View {
         var v: [String: Any] = ["meal": meal.rawValue, "name": name]
         for (k, x) in [("kcal", kcal), ("protein", protein), ("carbs", carbs), ("fat", fat)] { if let x { v[k] = x } }
         if let thumb = image?.jpeg(maxSide: 320, quality: 0.5) { v["photo"] = thumb.base64EncodedString() }
-        context.insert(Entry(module: "nutrition", date: day, values: v))
-        if state.healthEnabled && day == Day.today {
-            Health.saveMeal(name: name, kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0)
-        }
+        state.addMeal(v, day: day, context)
         state.changed(context)
         dismiss()
     }

@@ -4871,12 +4871,12 @@
         }
       }
     },
-    "Grundumsatz %@ kcal (Mifflin-St-Jeor aus Gewicht %@ kg, Größe %@ cm, Alter %lld) × Aktivität, dazu dein Ziel. Eiweiß %@ g je kg. Wasser rund 35 ml je kg. Neu berechnen unter „Ziele anpassen“.": {
+    "Grundumsatz %@ kcal (Mifflin-St-Jeor aus Gewicht %@ kg, Größe %@ cm, Alter %lld) × Aktivität, dazu dein Ziel. Eiweiß %@ g je kg, höchstens 35 Prozent der Kalorien. Wasser rund 35 ml je kg. Neu berechnen unter „Ziele anpassen“.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Basal metabolic rate %@ kcal (Mifflin-St Jeor from weight %@ kg, height %@ cm, age %lld) × activity, plus your goal. Protein %@ g per kg. Water about 35 ml per kg. Recalculate under “Adjust goals”."
+            "value": "Basal metabolic rate %@ kcal (Mifflin-St Jeor from weight %@ kg, height %@ cm, age %lld) × activity, plus your goal. Protein %@ g per kg, at most 35 percent of calories. Water about 35 ml per kg. Recalculate under “Adjust goals”."
           }
         }
       }

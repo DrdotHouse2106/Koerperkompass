@@ -60,14 +60,13 @@ struct Profile: Codable, Equatable {
     }
 
     /// Tagesziele berechnen. Liegt die durchschnittliche aktive Energie aus Apple Health vor,
-    /// ersetzt sie den geschätzten Aktivitätsfaktor. Untergrenzen verhindern zu niedrige Ziele.
+    /// ersetzt sie den geschätzten Aktivitätsfaktor. Untergrenzen verhindern zu niedrige Ziele; Eiweiß, Fett und
+    /// Kohlenhydrate ergeben zusammen nie mehr als das Kalorienziel (Kern/Rechnen.swift).
     mutating func computeGoals(activeEnergy: Double?) {
         let total = activeEnergy.map { bmr * 1.2 + $0 } ?? bmr * Self.activityFactors[min(max(activity, 0), 4)]
         let delta: Double = goal == .lose ? -500 : goal == .gain ? 300 : 0
         kcal = max(total + delta, sex == .male ? 1500 : 1200, bmr).rounded()
-        protein = (weight * (goal == .maintain ? 1.6 : 1.8)).rounded()
-        fat = max(kcal * 0.3 / 9, weight * 0.8).rounded()
-        carbs = max((kcal - protein * 4 - fat * 9) / 4, 100).rounded()
+        (protein, fat, carbs) = macroGoals(kcal: kcal, weight: weight, proteinPerKg: goal == .maintain ? 1.6 : 1.8)
     }
 
     /// Kurzer Text für die KI-Auswertung (ohne Namen o. Ä.)
