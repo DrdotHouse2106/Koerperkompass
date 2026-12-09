@@ -33,16 +33,34 @@ enum Meal: String, CaseIterable, Identifiable {
     }
 }
 
-/// Summen eines Tages
-private func totals(_ entries: [Entry], _ day: String) -> (kcal: Double, protein: Double, carbs: Double, fat: Double) {
+/// Nährwerte aus Essen und Getränken (Bier, Saft, Cappuccino …). Die eine Stelle dafür: Kachel, Tagebuch, Quests,
+/// Coach, Kompass und Wochenbericht rechnen alle hiermit, damit überall dieselbe Zahl steht.
+struct Intake {
     var kcal = 0.0, protein = 0.0, carbs = 0.0, fat = 0.0
-    for e in entries where e.date == day {
-        kcal += e.num("kcal") ?? 0
-        protein += e.num("protein") ?? 0
-        carbs += e.num("carbs") ?? 0
-        fat += e.num("fat") ?? 0
+
+    fileprivate mutating func add(_ e: Entry) {
+        let v = e.values
+        func n(_ key: String) -> Double { (v[key] as? NSNumber)?.doubleValue ?? 0 }
+        kcal += n("kcal"); protein += n("protein"); carbs += n("carbs"); fat += n("fat")
     }
-    return (kcal, protein, carbs, fat)
+
+    fileprivate static func counts(_ e: Entry) -> Bool { !e.deleted && (e.module == "nutrition" || e.module == "water") }
+
+    /// Summe eines Tages
+    init(_ entries: [Entry], day: String) {
+        for e in entries where e.date == day && Self.counts(e) { add(e) }
+    }
+
+    private init() {}
+
+    /// Tagessummen über mehrere Tage (Tag → Summe) – nur Tage, an denen Essen erfasst wurde: Ein Tag, an dem nur
+    /// ein Kaffee eingetragen ist, wäre sonst ein Tag mit 5 kcal.
+    static func daily(_ entries: [Entry]) -> [String: Intake] {
+        var out: [String: Intake] = [:]
+        let tracked = Set(entries.filter { $0.module == "nutrition" && !$0.deleted }.map(\.date))
+        for e in entries where tracked.contains(e.date) && counts(e) { out[e.date, default: Intake()].add(e) }
+        return out
+    }
 }
 
 private struct MacroRings: View {
@@ -51,7 +69,7 @@ private struct MacroRings: View {
     var size: CGFloat = 44
     @Environment(AppState.self) private var state
     var body: some View {
-        let t = totals(entries, day), p = state.profile
+        let t = Intake(entries, day: day), p = state.profile
         HStack(spacing: size / 3) {
             Ring(progress: t.protein / max(p.protein, 1), color: .blue, label: "Eiweiß", size: size)
             Ring(progress: t.carbs / max(p.carbs, 1), color: .orange, label: "Kohlenh.", size: size)
@@ -65,7 +83,7 @@ private struct NutritionTile: View {
     @Environment(AppState.self) private var state
     var body: some View {
         TileCard(module: NutritionModule()) {
-            Text("\(totals(entries, Day.today).kcal.whole) / \(state.profile.kcal.whole) kcal").font(.headline)
+            Text("\(Intake(entries, day: Day.today).kcal.whole) / \(state.profile.kcal.whole) kcal").font(.headline)
             MacroRings(entries: entries, day: Day.today, size: 34)
         }
     }
@@ -81,7 +99,7 @@ private struct NutritionDetail: View {
     private var day: String { Day.string(date) }
 
     var body: some View {
-        let t = totals(entries, day)
+        let t = Intake(entries, day: day)
         List {
             Section {
                 DatePicker("Tag", selection: $date, in: ...Date(), displayedComponents: .date)
@@ -100,7 +118,7 @@ private struct NutritionDetail: View {
             Section("Letzte 7 Tage") {
                 Chart {
                     ForEach(Day.last(7), id: \.self) { d in
-                        BarMark(x: .value("Tag", Day.date(d), unit: .day), y: .value("kcal", totals(entries, d).kcal))
+                        BarMark(x: .value("Tag", Day.date(d), unit: .day), y: .value("kcal", Intake(entries, day: d).kcal))
                     }
                     RuleMark(y: .value("Ziel", state.profile.kcal))
                         .lineStyle(StrokeStyle(dash: [4]))

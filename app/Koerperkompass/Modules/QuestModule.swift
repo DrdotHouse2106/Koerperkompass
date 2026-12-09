@@ -53,17 +53,18 @@ struct Quest {
             Set(e.filter { $0.module == "nutrition" }.compactMap { $0.text("meal") }).isSuperset(of: ["breakfast", "lunch", "dinner"])
         },
         Quest(id: "protein", title: "Eiweißziel erreichen", symbol: "bolt.heart", module: "nutrition", xp: 30, attribute: .strength) { e, p in
-            p.protein > 0 && sum(e, "nutrition", "protein") + sum(e, "water", "protein") >= p.protein * 0.9
+            p.protein > 0 && Intake(e, day: e.first?.date ?? Day.today).protein >= p.protein * 0.9
         },
         Quest(id: "kcal", title: "Kalorien im Zielbereich", symbol: "target", module: "nutrition", xp: 40, attribute: .balance) { e, p in
-            let k = sum(e, "nutrition", "kcal")
-            return k > 0 && abs(k - p.kcal) <= p.kcal * 0.1
+            // Getränke zählen mit – wie auf der Kachel und beim Coach; gewertet wird erst, wenn Essen erfasst ist
+            let k = Intake(e, day: e.first?.date ?? Day.today).kcal
+            return e.contains { $0.module == "nutrition" } && abs(k - p.kcal) <= p.kcal * 0.1
         },
         Quest(id: "steps", title: "8.000 Schritte", symbol: "figure.walk", module: "activity", xp: 30, attribute: .endurance) { e, _ in
             sum(e, "activity", "steps") >= 8000
         },
         Quest(id: "sleep", title: "7 Stunden Schlaf", symbol: "bed.double", module: "activity", xp: 30, attribute: .recovery) { e, _ in
-            sum(e, "activity", "sleepHours") >= 7
+            Sleep.hours(e) >= 7  // eigene Angabe im Schlaf-Modul oder Apple Health
         },
         Quest(id: "water", title: "Wasserziel erreichen", symbol: "drop", module: "water", xp: 20, attribute: .recovery) { e, p in
             hydration(e, e.first?.date ?? Day.today) >= p.waterGoal
@@ -78,7 +79,8 @@ struct Quest {
 
     /// Quests eines Tages: Standard-Quests der aktiven Module, Trainingseinheit (an Trainingstagen) und eigene Quests
     static func list(_ day: String, _ p: Profile) -> [Quest] {
-        var list = all.filter { p.modules.contains($0.module) && !($0.id == "training" && p.plan != nil) }
+        // Die Schlaf-Quest gilt auch, wenn nur das Schlaf-Modul (ohne Aktivität aus Health) eingeschaltet ist
+        var list = all.filter { (p.modules.contains($0.module) || ($0.id == "sleep" && p.modules.contains("sleep"))) && !($0.id == "training" && p.plan != nil) }
         if let plan = p.plan, plan.isTrainingDay(day) {
             list.append(Quest(id: "plan", title: "Trainingseinheit absolvieren", symbol: "figure.strengthtraining.traditional",
                               module: "quests", xp: planXP, attribute: .strength) { e, _ in e.contains { $0.module == "training" } })

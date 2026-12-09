@@ -19,6 +19,12 @@ let allModules: [any AppModule] = [QuestModule(), NutritionModule(), BodyModule(
 
 func module(_ id: String) -> (any AppModule)? { allModules.first { $0.id == id } }
 
+/// Tageswerte eines Feldes eines Moduls (Tag → Wert) – für Kompass und Wochenbericht
+func dailyValues(_ entries: [Entry], _ moduleID: String, _ key: String) -> [String: Double] {
+    guard let m = module(moduleID), let f = m.fields.first(where: { $0.key == key }) else { return [:] }
+    return m.daily(entries.filter { $0.module == moduleID && !$0.deleted }, f)
+}
+
 /// Zahlenfeld eines Moduls. `agg`: sum = pro Tag addieren, avg = Durchschnitt, last = Verlauf erster → letzter Wert.
 struct Field {
     enum Agg { case sum, avg, last }

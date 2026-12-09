@@ -88,13 +88,13 @@ struct CompassView: View {
         var out: [String] = []
         let p = state.profile
         if p.modules.contains("nutrition") {
-            let kcal = NutritionModule().daily(entries("nutrition"), NutritionModule().fields[0]).filter { days.contains($0.key) }
-            let protein = NutritionModule().daily(entries("nutrition"), NutritionModule().fields[1]).filter { days.contains($0.key) }
-            if !kcal.isEmpty {
-                let hit = kcal.values.filter { abs($0 - p.kcal) <= p.kcal * 0.1 }.count
-                out.append(String(localized: "Kalorienziel (±10 Prozent) an \(hit) von \(kcal.count) erfassten Tagen erreicht"))
-                let ok = protein.values.filter { $0 >= p.protein * 0.9 }.count
-                out.append(String(localized: "Eiweißziel an \(ok) von \(kcal.count) Tagen erreicht"))
+            // Essen und Getränke zusammen – dieselbe Summe wie auf der Kachel und bei den Quests
+            let eaten = Intake.daily(all).filter { days.contains($0.key) }
+            if !eaten.isEmpty {
+                let hit = eaten.values.filter { abs($0.kcal - p.kcal) <= p.kcal * 0.1 }.count
+                out.append(String(localized: "Kalorienziel (±10 Prozent) an \(hit) von \(eaten.count) erfassten Tagen erreicht"))
+                let ok = eaten.values.filter { $0.protein >= p.protein * 0.9 }.count
+                out.append(String(localized: "Eiweißziel an \(ok) von \(eaten.count) Tagen erreicht"))
             }
         }
         if p.modules.contains("water") {
@@ -150,8 +150,8 @@ struct CompassView: View {
     }
 
     private func series(_ moduleID: String, _ key: String) -> [String: Double]? {
-        guard let m = module(moduleID), let f = m.fields.first(where: { $0.key == key }) else { return nil }
-        return m.daily(entries(moduleID), f)
+        let d = dailyValues(all, moduleID, key)
+        return d.isEmpty ? nil : d
     }
 
     private func pearson(_ x: [Double], _ y: [Double]) -> Double {

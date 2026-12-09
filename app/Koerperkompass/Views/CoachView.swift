@@ -485,7 +485,7 @@ func coachContext(_ all: [Entry], _ p: Profile, healthUpload: Bool, mention: Str
     func sum(_ module: String, _ key: String) -> Double {
         today.filter { $0.module == module }.compactMap { $0.num(key) }.reduce(0, +)
     }
-    let kcal = sum("nutrition", "kcal") + sum("water", "kcal")
+    let eaten = Intake(today, day: Day.today)  // Essen und Getränke
     let meals = today.filter { $0.module == "nutrition" }.compactMap { e -> String? in
         guard let n = e.text("name") else { return nil }
         return "\(n) (\(e.text("meal") ?? ""))"
@@ -501,7 +501,7 @@ func coachContext(_ all: [Entry], _ p: Profile, healthUpload: Bool, mention: Str
     var lines: [String] = []
     lines.append("Profil: \(p.aiText), Trinkziel \(p.waterGoal.whole) ml")
     lines.append("Heute \(Date().formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "de_DE")))), \(Day.today), \(Date().formatted(date: .omitted, time: .shortened)) Uhr:")
-    lines.append("- Gegessen: \(kcal.whole) von \(p.kcal.whole) kcal, Eiweiß \((sum("nutrition", "protein") + sum("water", "protein")).whole)/\(p.protein.whole) g, Kohlenhydrate \((sum("nutrition", "carbs") + sum("water", "carbs")).whole)/\(p.carbs.whole) g, Fett \((sum("nutrition", "fat") + sum("water", "fat")).whole)/\(p.fat.whole) g")
+    lines.append("- Gegessen: \(eaten.kcal.whole) von \(p.kcal.whole) kcal, Eiweiß \(eaten.protein.whole)/\(p.protein.whole) g, Kohlenhydrate \(eaten.carbs.whole)/\(p.carbs.whole) g, Fett \(eaten.fat.whole)/\(p.fat.whole) g")
     lines.append("- Mahlzeiten: " + (meals.isEmpty ? "noch nichts eingetragen" : meals.joined(separator: ", ")))
     lines.append(drinks)
     if let s = Sleep.summary(entries) { lines.append("- Schlaf (eigenes Gefühl): " + s) }

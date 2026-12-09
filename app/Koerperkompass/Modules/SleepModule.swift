@@ -24,6 +24,13 @@ enum Sleep {
     static func level(_ q: Double?) -> (emoji: String, title: LocalizedStringResource) { levels[max(0, min(4, Int(q ?? 3) - 1))] }
     static func issueName(_ id: String) -> String { issues.first { $0.id == id }.map { String(localized: $0.name) } ?? id }
 
+    /// Schlafdauer eines Tages in Stunden aus dessen Einträgen: Die eigene Angabe im Schlaf-Modul geht vor
+    /// (sie ist mit dem Health-Wert vorbelegt und bewusst bestätigt), sonst zählt Apple Health.
+    static func hours(_ day: [Entry]) -> Double {
+        let own = day.filter { $0.module == "sleep" && !$0.deleted }.compactMap { $0.num("hours") }.max() ?? 0
+        return own > 0 ? own : day.filter { $0.module == "activity" && !$0.deleted }.compactMap { $0.num("sleepHours") }.reduce(0, +)
+    }
+
     /// Für den Coach: letzte Nacht (Gefühl, Dauer, Störungen)
     static func summary(_ entries: [Entry]) -> String? {
         guard let e = entries.filter({ $0.module == "sleep" && !$0.deleted && Day.last(2).contains($0.date) }).max(by: { $0.date < $1.date })
