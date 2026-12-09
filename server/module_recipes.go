@@ -226,7 +226,7 @@ func aiRecipe(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := recipeFromText(r.Context(), req.Text, req.Lang, req.Image)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		aiFail(w, err)
 		return
 	}
 	writeObject(w, out)
@@ -322,7 +322,7 @@ func recipeLink(w http.ResponseWriter, r *http.Request) {
 		}
 		out, err := recipeFromText(r.Context(), pageText(page), req.Lang)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
+			aiFail(w, err)
 			return
 		}
 		i, j := strings.Index(out, "{"), strings.LastIndex(out, "}")

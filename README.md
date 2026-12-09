@@ -77,6 +77,7 @@ Danach `http://<server-ip>:8080` im Browser öffnen: Dort steht der Kopplungscod
 | `ANTHROPIC_API_KEY` | eigener Claude-API-Key ([console.anthropic.com](https://console.anthropic.com)) für Foto-Erkennung und ausführliche Analyse. Ohne Key gibt es nur die lokale Auswertung. |
 | `KK_PUBLIC_URL` | öffentliche Adresse, z. B. `https://kompass.example.de` (für den QR-Code hinter einem Reverse Proxy) |
 | `KK_MODEL` | Claude-Modell für Coach, Fotos, Analyse und Training (Standard: `claude-opus-5-5`; günstiger: `claude-sonnet-5-5` oder `claude-haiku-5-5`) |
+| `KK_AI_DAILY_LIMIT` | Kostenbremse: höchstens so viele Claude-Aufrufe je Nutzer und Tag (Standard `200`, `0` = unbegrenzt). Darüber antwortet der Server mit 429 „Tagesgrenze für KI-Anfragen erreicht“ |
 | `KK_MODEL_SMALL` | kleines Modell für die täglichen Motivationssprüche (Standard: `claude-haiku-5-5`) |
 | `KK_TTS_WAKE_MAC`, `KK_TTS_WAKE_ADDR` | Sprach-PC per Wake-on-LAN wecken, wenn ein Coach startet (MAC-Adresse und Broadcast-Ziel, z. B. `192.168.x.255:9`) |
 | `KK_REELKOCH_URL`, `KK_REELKOCH_TOKEN`, `KK_REELKOCH_HOSTS` | optional: Adresse und API-Token von [Reelkoch](https://github.com/DrdotHouse2106/Reelkoch) (Token unter Reelkoch → Konto) – Rezepte aus Reels/Videos; welche Links als Video gelten (Standard: Facebook, Instagram, TikTok, YouTube – für YouTube in Reelkoch `ERLAUBTE_HOSTS` ergänzen) |
@@ -124,6 +125,11 @@ inklusive der Denk-Tokens; tatsächliche Kosten schwanken je nach Datenmenge):
 Beispiel: 3 Fotos, 5 Coach-Nachrichten und 1 Trainingsanpassung pro Tag ≈ 30 ct/Tag mit Opus (≈ 9 €/Monat),
 ≈ 15 ct/Tag mit Sonnet (≈ 4–5 €/Monat), < 1 ct/Tag mit Haiku. Mit `KK_MODEL=claude-sonnet-5-5` halbierst du die Kosten bei
 kaum spürbarem Qualitätsunterschied. In der Anthropic Console kannst du ein monatliches Ausgabenlimit setzen.
+
+**Kostenbremse:** Der Server lässt je Nutzer höchstens `KK_AI_DAILY_LIMIT` Claude-Aufrufe pro Tag zu (Standard 200) und
+begrenzt die Größe aller Eingaben (zu große Anfragen: 413). Ist die Grenze erreicht, meldet die App „Tagesgrenze für
+KI-Anfragen erreicht“ – am nächsten Tag (Serverzeit) geht es weiter. Stand und Grenze stehen unter Einstellungen → KI-Verbrauch
+(`GET /api/usage`: `today`, `limit`).
 
 ### Auf Proxmox (LXC)
 
