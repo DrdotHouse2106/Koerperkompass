@@ -134,6 +134,11 @@ begrenzt die Größe aller Eingaben (zu große Anfragen: 413). Ist die Grenze er
 KI-Anfragen erreicht“ – am nächsten Tag (Serverzeit) geht es weiter. Stand und Grenze stehen unter Einstellungen → KI-Verbrauch
 (`GET /api/usage`: `today`, `limit`).
 
+**Zwischenspeicher bei Claude:** Die festen Regeln eines Auftrags (beim Coach rund 2000 Tokens) gehen als eigener Block
+mit `cache_control` an Claude, die wechselnden Daten dahinter. Folgt die nächste Anfrage innerhalb von etwa fünf Minuten,
+rechnet Anthropic diesen Anfang nur zu einem Bruchteil ab. Unter Einstellungen → KI-Verbrauch zählt das als „aus dem
+Zwischenspeicher gelesen“.
+
 ### Auf Proxmox (LXC)
 
 **Variante A – Docker im LXC:** Debian-12-Container anlegen (unprivilegiert, Option *Nesting* aktivieren), dann:
