@@ -48,6 +48,7 @@ struct MonologView: View {
                 Button { running ? stop() : start() } label: {
                     Image(systemName: running ? "stop.circle.fill" : "play.circle.fill").font(.system(size: 64)).foregroundStyle(.white.opacity(0.9))
                 }
+                .accessibilityLabel(running ? Text("Anhalten") : Text("Starten"))
                 .padding(.bottom, 30)
             }
         }

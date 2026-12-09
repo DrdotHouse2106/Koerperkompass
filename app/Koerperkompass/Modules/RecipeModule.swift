@@ -179,6 +179,7 @@ private struct RecipeList: View {
                 }
                 if state.aiAvailable { Button("Text oder Foto einfügen", systemImage: "doc.text.image") { addText = true } }
             } label: { Image(systemName: "plus") }
+            .accessibilityLabel(Text("Rezept hinzufügen"))
             .disabled(state.demo)
             if !entries.isEmpty {
                 ShareLink(item: entries.sorted { ($0.text("title") ?? "") < ($1.text("title") ?? "") }.map(\.recipeText)
@@ -311,6 +312,7 @@ private struct RecipeTextSheet: View {
                             Image(uiImage: photo).resizable().scaledToFit().frame(maxHeight: 160)
                             Spacer()
                             Button { self.photo = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain)
+                                .accessibilityLabel(Text("Foto entfernen"))
                         }
                     }
                     PhotosPicker("Foto oder Screenshot auswählen", selection: $pick, matching: .images)

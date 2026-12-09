@@ -95,7 +95,7 @@ private struct NutritionDetail: View {
     @Environment(\.modelContext) private var context
     @State private var date = Date()
     @State private var adding: Meal?
-    @State private var moving: Entry?
+    @State private var editing: Entry?
     private var day: String { Day.string(date) }
 
     var body: some View {
@@ -136,38 +136,27 @@ private struct NutritionDetail: View {
                 Section {
                     EntryRows(entries: entries.filter { $0.module == "nutrition" && $0.date == day && $0.text("meal") == meal.rawValue },
                               row: { e in "\(e.text("name") ?? "–") · \((e.num("kcal") ?? 0).whole) kcal" },
-                              onTap: { moving = $0 })
+                              onTap: { editing = $0 })
                     Button("Hinzufügen", systemImage: "plus") { adding = meal }
                 } header: { Text(meal.title) }
             }
         }
         .sheet(item: $adding) { meal in FoodEditor(meal: meal, day: day) }
-        // Eintrag antippen → in eine andere Mahlzeit verschieben
-        .confirmationDialog("Verschieben nach …", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible) {
-            ForEach(Meal.allCases) { meal in
-                Button(String(localized: meal.title)) {
-                    if let e = moving {
-                        var v = e.values
-                        v["meal"] = meal.rawValue
-                        e.values = v
-                        e.touch()
-                        state.changed(context)
-                    }
-                    moving = nil
-                }
-            }
-        } message: { Text(moving?.text("name") ?? "") }
+        // Eintrag antippen → bearbeiten (Bezeichnung, Nährwerte, Mahlzeit)
+        .sheet(item: $editing) { e in FoodEditor(meal: .snack, day: e.date, entry: e) }
     }
 }
 
-/// Eintrag anlegen – von Hand oder per Foto (Schätzung über Claude, falls auf dem Server eingerichtet)
+/// Eintrag anlegen oder einen vorhandenen bearbeiten – von Hand oder per Foto (Schätzung über Claude, falls auf dem
+/// Server eingerichtet)
 private struct FoodEditor: View {
-    let meal: Meal
     let day: String
+    let entry: Entry?  // wird bearbeitet statt neu angelegt
+    @State private var meal: Meal
     @Environment(AppState.self) private var state
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
+    @State private var name: String
     @State private var kcal: Double?
     @State private var protein: Double?
     @State private var carbs: Double?
@@ -179,10 +168,24 @@ private struct FoodEditor: View {
     @State private var busy = false
     @State private var error: String?
 
+    init(meal: Meal, day: String, entry: Entry? = nil) {
+        self.day = day
+        self.entry = entry
+        _meal = State(initialValue: entry?.text("meal").flatMap { Meal(rawValue: $0) } ?? meal)
+        _name = State(initialValue: entry?.text("name") ?? "")
+        _kcal = State(initialValue: entry?.num("kcal"))
+        _protein = State(initialValue: entry?.num("protein"))
+        _carbs = State(initialValue: entry?.num("carbs"))
+        _fat = State(initialValue: entry?.num("fat"))
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
+                    if entry != nil {
+                        Picker("Mahlzeit", selection: $meal) { ForEach(Meal.allCases) { Text($0.title).tag($0) } }
+                    }
                     TextField("Bezeichnung", text: $name)
                     TextField("Kalorien (kcal)", value: $kcal, format: .number).keyboardType(.decimalPad)
                     TextField("Eiweiß (g)", value: $protein, format: .number).keyboardType(.decimalPad)
@@ -249,10 +252,19 @@ private struct FoodEditor: View {
     }
 
     private func save() {
-        var v: [String: Any] = ["meal": meal.rawValue, "name": name]
-        for (k, x) in [("kcal", kcal), ("protein", protein), ("carbs", carbs), ("fat", fat)] { if let x { v[k] = x } }
+        var v = entry?.values ?? [:]  // beim Bearbeiten bleiben Uhrzeit, Foto und alles Übrige erhalten
+        v["meal"] = meal.rawValue
+        v["name"] = name
+        for (k, x) in [("kcal", kcal), ("protein", protein), ("carbs", carbs), ("fat", fat)] {
+            if let x { v[k] = x } else { v.removeValue(forKey: k) }
+        }
         if let thumb = image?.jpeg(maxSide: 320, quality: 0.5) { v["photo"] = thumb.base64EncodedString() }
-        state.addMeal(v, day: day, context)
+        if let entry {
+            entry.values = v
+            entry.touch()
+        } else {
+            state.addMeal(v, day: day, context)
+        }
         state.changed(context)
         dismiss()
     }

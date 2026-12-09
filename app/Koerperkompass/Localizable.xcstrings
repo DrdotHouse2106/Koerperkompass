@@ -1041,6 +1041,16 @@
         }
       }
     },
+    "Als Bild teilen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share as image"
+          }
+        }
+      }
+    },
     "Als PDF exportieren": {
       "localizations": {
         "en": {
@@ -1137,6 +1147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pleasant"
+          }
+        }
+      }
+    },
+    "Anhalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
           }
         }
       }
@@ -1371,6 +1391,16 @@
         }
       }
     },
+    "Aufnahme beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop recording"
+          }
+        }
+      }
+    },
     "Aufnehmen": {
       "localizations": {
         "en": {
@@ -1397,6 +1427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Off"
+          }
+        }
+      }
+    },
+    "Aus Favoriten entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from favourites"
           }
         }
       }
@@ -3987,6 +4027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose photo"
+          }
+        }
+      }
+    },
+    "Foto entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove photo"
           }
         }
       }
@@ -6851,6 +6901,16 @@
         }
       }
     },
+    "Mehr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        }
+      }
+    },
     "Mein Alltag": {
       "localizations": {
         "en": {
@@ -8531,6 +8591,16 @@
         }
       }
     },
+    "Rezept hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add recipe"
+          }
+        }
+      }
+    },
     "Rezept in ${applicationName} speichern": {
       "localizations": {
         "en": {
@@ -9551,6 +9621,16 @@
         }
       }
     },
+    "Spracheingabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice input"
+          }
+        }
+      }
+    },
     "Sprich jetzt – tippen zum Beenden": {
       "localizations": {
         "en": {
@@ -9617,6 +9697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Strong week – you are on track. Pick one thing for the new week that you want to keep up."
+          }
+        }
+      }
+    },
+    "Starten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
           }
         }
       }
@@ -10631,16 +10721,6 @@
         }
       }
     },
-    "Verschieben nach …": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move to …"
-          }
-        }
-      }
-    },
     "Verschlüsselt": {
       "localizations": {
         "en": {
@@ -10827,6 +10907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Templates"
+          }
+        }
+      }
+    },
+    "Vorlesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read aloud"
           }
         }
       }
@@ -11697,6 +11787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goal achievement"
+          }
+        }
+      }
+    },
+    "Zu Favoriten hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to favourites"
           }
         }
       }

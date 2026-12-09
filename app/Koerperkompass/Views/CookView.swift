@@ -83,12 +83,14 @@ struct CookView: View {
                 Image(systemName: speech.listening ? "stop.circle.fill" : "mic.circle.fill")
                     .font(.title).foregroundStyle(speech.listening ? .red : Theme.orange)
             }
+            .accessibilityLabel(speech.listening ? Text("Aufnahme beenden") : Text("Spracheingabe"))
             .disabled(handsFree)
             TextField("Frag beim Kochen …", text: $input, axis: .vertical)
                 .textFieldStyle(.roundedBorder).lineLimit(1...4).focused($focused)
             Button { let t = input; input = ""; Task { await send(t) } } label: {
                 Image(systemName: "arrow.up.circle.fill").font(.title)
             }
+            .accessibilityLabel(Text("Senden"))
             .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty || busy)
         }
         .padding(.horizontal).padding(.vertical, 8)

@@ -139,6 +139,7 @@ struct CoachView: View {
                         }
                         Button("Gespräch löschen", systemImage: "trash", role: .destructive) { stored = Data() }
                     } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel(Text("Mehr"))
                 }
             }
             .sheet(isPresented: $showCompass) { CompassView() }
@@ -242,12 +243,14 @@ struct CoachView: View {
                     Image(systemName: speech.listening ? "stop.circle.fill" : "mic.circle.fill")
                         .font(.title).foregroundStyle(speech.listening ? .red : Theme.orange)
                 }
+                .accessibilityLabel(speech.listening ? Text("Aufnahme beenden") : Text("Spracheingabe"))
                 TextField(speech.listening ? LocalizedStringKey("Ich höre zu …") : "Frag deinen Coach …", text: $input, axis: .vertical)
                     .focused($inputFocused)
                     .lineLimit(1...4)
                     .padding(10)
                     .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
                 Button { send(input) } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
+                    .accessibilityLabel(Text("Senden"))
                     .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty || busy)
             }
             .padding(.horizontal)

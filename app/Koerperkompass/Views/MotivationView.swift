@@ -75,6 +75,7 @@ struct MotivationView: View {
                     if !favs.isEmpty { Button("Meine Favoriten zeigen", systemImage: "heart.fill") { items = favs } }
                 }
             } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel(Text("Mehr"))
         }
         .onAppear { if items.isEmpty { more() }; if style == "dark" && stories.isEmpty { moreStories() } }
     }
@@ -111,11 +112,14 @@ struct MotivationView: View {
                 Button { toggleFav(text) } label: {
                     Image(systemName: favs.contains(text) ? "heart.fill" : "heart").font(.title2)
                 }
+                .accessibilityLabel(favs.contains(text) ? Text("Aus Favoriten entfernen") : Text("Zu Favoriten hinzufügen"))
                 ShareLink(item: text) { Image(systemName: "square.and.arrow.up").font(.title2) }
+                    .accessibilityLabel(Text("Teilen"))
                 // Als Bild teilen/sichern (z. B. „Bild sichern“ → als Hintergrundbild verwenden); erst beim Teilen erzeugt
                 ShareLink(item: QuoteImage(text: text), preview: SharePreview(Text("Motivation"))) {
                     Image(systemName: "photo.on.rectangle").font(.title2)
                 }
+                .accessibilityLabel(Text("Als Bild teilen"))
             }
             .foregroundStyle(.white)
             .padding(.bottom, 50)
@@ -242,6 +246,7 @@ struct DarkPage: View {
                     Image(systemName: current == nil ? "play.circle.fill" : "stop.circle.fill").font(.system(size: 54))
                         .foregroundStyle(.white.opacity(0.85))
                 }
+                .accessibilityLabel(current == nil ? Text("Vorlesen") : Text("Anhalten"))
                 .padding(.bottom, 60)
             }
         }

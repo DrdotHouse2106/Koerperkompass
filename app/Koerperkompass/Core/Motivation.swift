@@ -241,7 +241,13 @@ enum Motivation {
                 let slot = hours.firstIndex(of: hour) ?? 0
                 // Persönliche Sprüche nur für heute – sie beziehen sich auf den Stand von heute und veralten über Nacht
                 let fromCoach = day == 0 && !personal.isEmpty
-                let text = fromCoach ? personal.removeFirst() : fill(pool[order[(dayNumber * hours.count + slot) % order.count]], profile: profile, streak: streak)
+                // Sprüche mit der Serie nur für heute: An späteren Tagen stünde noch der Stand von heute drin. Dort rückt
+                // der nächste Spruch ohne Serie nach.
+                var index = (dayNumber * hours.count + slot) % order.count
+                if day > 0 {
+                    for _ in order where pool[order[index]].contains("{serie}") { index = (index + 1) % order.count }
+                }
+                let text = fromCoach ? personal.removeFirst() : fill(pool[order[index]], profile: profile, streak: streak)
                 let content = UNMutableNotificationContent()
                 content.title = fromCoach ? String(localized: "Von deinem Coach 💬") : titles.randomElement()!
                 content.body = text

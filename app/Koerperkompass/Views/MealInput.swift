@@ -148,6 +148,7 @@ struct MealInputSection: View {
                         .foregroundStyle(speech.listening ? .red : .orange)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(speech.listening ? Text("Aufnahme beenden") : Text("Spracheingabe"))
                 if state.aiAvailable {
                     // Kamera: jedes Foto kommt dazu; gedrückt halten → aus der Mediathek (mehrere auf einmal)
                     Menu {
@@ -177,6 +178,7 @@ struct MealInputSection: View {
                                 .overlay(alignment: .topTrailing) {
                                     Button { photos.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white, .black.opacity(0.6)) }
                                         .buttonStyle(.plain).padding(2)
+                                        .accessibilityLabel(Text("Foto entfernen"))
                                 }
                         }
                         if photos.count < 6 && UIImagePickerController.isSourceTypeAvailable(.camera) {
@@ -185,6 +187,7 @@ struct MealInputSection: View {
                                     .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(Text("Foto aufnehmen"))
                         }
                     }
                 }

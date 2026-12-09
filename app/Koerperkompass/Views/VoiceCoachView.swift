@@ -352,6 +352,7 @@ struct VoiceCoachView: View {
                         .background(coach.speech.listening ? Color.red : Color.purple, in: Circle())
                         .shadow(color: (coach.speech.listening ? Color.red : Color.purple).opacity(0.6), radius: 16)
                 }
+                .accessibilityLabel(coach.speech.listening ? Text("Aufnahme beenden") : Text("Spracheingabe"))
                 .buttonStyle(.plain)
                 Text(coach.speech.listening ? LocalizedStringKey("Sprich jetzt – tippen zum Beenden") : "Tippen und sprechen")
                     .font(.caption).foregroundStyle(.secondary)
