@@ -88,6 +88,7 @@ struct SettingsView: View {
                 .onChange(of: [motivationOn ? 1 : 0, motivationHour, motivationEvening ? 1 : 0, motivationEveningHour]) {
                     Task { await refreshMotivation(state, modelContext) }
                 }
+                WeekReportSettings()
                 Section {
                     NavigationLink { VoiceSettingsView() } label: {
                         LabeledContent("Stimme der Coaches", value: Speaker.voice().map { "\($0.name) (\(Speaker.qualityName($0)))" } ?? "–")

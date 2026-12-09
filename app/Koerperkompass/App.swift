@@ -49,6 +49,7 @@ struct RootView: View {
                     await state.sync(context)
                     await refreshMotivation(state, context)  // Sprüche für die nächsten 14 Tage auffüllen
                     await Reminders.refresh()  // Trinkerinnerungen für die nächsten Tage nachfüllen
+                    _ = await WeekReport.schedule(state, context)  // Wochenbericht für den nächsten Termin planen
                     RecipePoller.shared.start(state)  // offene Rezept-Aufträge abholen
                 }
             }
@@ -74,7 +75,7 @@ struct MainView: View {
             let code = state.pendingLink.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "req" }?.value } ?? ""
             NavigationStack { ClaudeConnectView(code: code).toolbar { Button("Fertig") { state.pendingLink = nil } } }
         }
-        // Aus einer Mitteilung: Coach-Tab bzw. „Heute“ (dort öffnet die Übersicht Getränke oder Motivation)
+        // Aus einer Mitteilung: Coach-Tab bzw. „Heute“ (dort öffnet die Übersicht Getränke, Motivation oder Wochenbericht)
         .onChange(of: router.route, initial: true) {
             guard let r = router.route else { return }
             if r == "coach" { tab = "coach"; router.route = nil } else { tab = "heute" }
@@ -88,7 +89,7 @@ struct DashboardView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Entry.date) private var entries: [Entry]
     @State private var router = Router.shared
-    @State private var open: String?  // aus einer Mitteilung geöffnet: „water“ oder „motivation“
+    @State private var open: String?  // aus einer Mitteilung geöffnet: „water“, „motivation“ oder „week“ (Wochenbericht)
 
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
@@ -151,12 +152,14 @@ struct DashboardView: View {
             .navigationDestination(item: $open) { target in
                 if target == "motivation" {
                     MotivationView()
+                } else if target == "week" {
+                    WeekReportView()
                 } else {
                     WaterModule().detail(entries.filter { $0.module == "water" && !$0.deleted }).navigationTitle(Text(WaterModule().name)).themed()
                 }
             }
             .onChange(of: router.route, initial: true) {
-                if let r = router.route, r == "water" || r == "motivation" { open = r; router.route = nil }
+                if let r = router.route, r == "water" || r == "motivation" || r == "week" { open = r; router.route = nil }
             }
             .refreshable {
                 await state.importHealth(context)

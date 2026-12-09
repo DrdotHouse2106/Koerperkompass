@@ -26,6 +26,8 @@ struct CompassView: View {
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
 
+                NavigationLink { WeekReportView() } label: { Label("Wochenbericht", systemImage: "calendar.badge.clock") }
+
                 ForEach(state.activeModules.filter { !$0.fields.isEmpty }, id: \.id) { m in
                     let stats = m.summary(entries(m.id), days: days)
                     Section {

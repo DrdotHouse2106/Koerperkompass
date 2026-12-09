@@ -136,7 +136,7 @@ enum Reminders {
     }
 }
 
-/// Ziel nach dem Tippen auf eine Mitteilung („water“, „motivation“, „coach“)
+/// Ziel nach dem Tippen auf eine Mitteilung („water“, „motivation“, „coach“, „week“ = Wochenbericht)
 @Observable @MainActor final class Router {
     static let shared = Router()
     var route: String?
@@ -162,7 +162,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let req = response.notification.request
             Router.shared.route = req.content.categoryIdentifier == Reminders.category ? "water"
                 : req.identifier.hasPrefix(Motivation.prefix) ? "motivation"
-                : req.identifier == "coach-daily" ? "coach" : nil
+                : req.identifier == "coach-daily" ? "coach"
+                : req.identifier.hasPrefix(WeekReport.notification) ? "week" : nil
             return
         }
         guard id.hasPrefix("drink."), let drink = Drink.all.first(where: { "drink." + $0.id == id }) else { return }

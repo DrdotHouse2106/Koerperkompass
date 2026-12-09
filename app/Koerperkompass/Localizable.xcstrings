@@ -301,6 +301,26 @@
         }
       }
     },
+    "%lld von %lld geplanten Einheiten geschafft. Trag die nächste Einheit fest in deinen Kalender ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld planned sessions done. Put the next session firmly into your calendar."
+          }
+        }
+      }
+    },
+    "%lld von 7 Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of 7 days"
+          }
+        }
+      }
+    },
     "%lld × pro Woche. Die übrigen Tage sind Ruhetage.": {
       "localizations": {
         "en": {
@@ -347,6 +367,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld:00"
+          }
+        }
+      }
+    },
+    "%lld× Training": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld× workout"
+          }
+        }
+      }
+    },
+    "%lld× geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld× planned"
           }
         }
       }
@@ -1037,6 +1077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Age: %lld"
+          }
+        }
+      }
+    },
+    "An %lld von 7 Tagen mindestens eine Quest geschafft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least one quest done on %lld of 7 days"
           }
         }
       }
@@ -2151,6 +2201,16 @@
         }
       }
     },
+    "Dein Gewicht lief diese Woche gegen dein Ziel (%@ kg). Eine Woche ist kurz – bleib bei deinem Plan und schau auf den Trend über mehrere Wochen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your weight moved against your goal this week (%@ kg). One week is short – stick to your plan and watch the trend over several weeks."
+          }
+        }
+      }
+    },
     "Dein Kochcoach überlegt …": {
       "localizations": {
         "en": {
@@ -2267,6 +2327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your recovery key"
+          }
+        }
+      }
+    },
+    "Dein Wochenbericht 📊": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your weekly report 📊"
           }
         }
       }
@@ -2621,6 +2691,16 @@
         }
       }
     },
+    "Diese Woche ohne Training. Zwei kurze Einheiten oder zügige Spaziergänge reichen für den Anfang.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No workout this week. Two short sessions or brisk walks are enough to start with."
+          }
+        }
+      }
+    },
     "Dieser Coach brüllt, schimpft und beleidigt dich – wegen Faulheit und Jammern, nie wegen deines Körpers. Nur wählen, wenn dich das wirklich motiviert. Du kannst jederzeit wechseln.": {
       "localizations": {
         "en": {
@@ -2771,6 +2851,16 @@
         }
       }
     },
+    "Du hast an %lld von 7 Tagen Essen erfasst. Trag diese Woche an mindestens 4 Tagen ein – erst dann sagt die Auswertung etwas aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You logged food on %lld of 7 days. Log on at least 4 days this week – only then does the evaluation mean something."
+          }
+        }
+      }
+    },
     "Du hast mehr Ausreden als Muskeln, und Muskeln hast du verdammt wenige! NOCH ZWEI!": {
       "localizations": {
         "en": {
@@ -2787,6 +2877,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "You're wheezing like an old steam engine and we're barely warmed up, you clown! ONE MORE!"
+          }
+        }
+      }
+    },
+    "Du lagst im Schnitt %@ kcal unter deinem Ziel. Eine zusätzliche Zwischenmahlzeit am Tag schließt die Lücke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You were %@ kcal below your goal on average. One extra snack a day closes the gap."
+          }
+        }
+      }
+    },
+    "Du lagst im Schnitt %@ kcal über deinem Ziel. Such dir eine Mahlzeit oder ein Getränk aus, das du diese Woche kleiner machst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You were %@ kcal above your goal on average. Pick one meal or drink to make smaller this week."
           }
         }
       }
@@ -2857,6 +2967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Perseverance"
+          }
+        }
+      }
+    },
+    "Durchschnitte über die Tage mit Daten, verglichen mit den 7 Tagen davor. Alles wird auf deinem iPhone berechnet. Alle Werte sind Schätzungen und keine ärztliche Beratung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Averages over the days with data, compared with the 7 days before. Everything is calculated on your iPhone. All values are estimates and not medical advice."
           }
         }
       }
@@ -3191,6 +3311,16 @@
         }
       }
     },
+    "Einmal pro Woche eine Mitteilung mit den wichtigsten Zahlen der Woche und einer Empfehlung – auf deinem iPhone berechnet, ohne Server und ohne KI. Die Zahlen stehen in der Mitteilung, also je nach iOS-Einstellung auch auf dem Sperrbildschirm.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once a week a notification with the week’s key numbers and a recommendation – calculated on your iPhone, without server and without AI. The numbers are in the notification, so depending on your iOS settings also on the lock screen."
+          }
+        }
+      }
+    },
     "Einrichtung": {
       "localizations": {
         "en": {
@@ -3301,6 +3431,16 @@
         }
       }
     },
+    "Eiweiß: im Schnitt %@ g von %@ g. Plane zu jeder Hauptmahlzeit eine Eiweißquelle ein, zum Beispiel Quark, Eier oder Hülsenfrüchte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protein: on average %@ g of %@ g. Plan a protein source with every main meal, for example quark, eggs or legumes."
+          }
+        }
+      }
+    },
     "Eiweißziel an %lld von %lld Tagen erreicht": {
       "localizations": {
         "en": {
@@ -3317,6 +3457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reach protein goal"
+          }
+        }
+      }
+    },
+    "Empfehlung der Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommendation of the week"
           }
         }
       }
@@ -4501,6 +4651,16 @@
         }
       }
     },
+    "Getrunken: im Schnitt %@ ml von %@ ml. Stell dir morgens eine Flasche hin oder schalte die Trinkerinnerung ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drinks: on average %@ ml of %@ ml. Put a bottle out in the morning or turn on the drink reminder."
+          }
+        }
+      }
+    },
     "Getränk": {
       "localizations": {
         "en": {
@@ -4537,6 +4697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weight"
+          }
+        }
+      }
+    },
+    "Gewicht %@ kg": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weight %@ kg"
           }
         }
       }
@@ -5237,6 +5407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The coach isn’t available in demo mode – it needs your own server with a Claude API key."
+          }
+        }
+      }
+    },
+    "Im Schnitt %@ kcal bei einem Ziel von %@ kcal. Fehlt etwas, trag vollständiger ein – sonst iss dich wieder an dein Ziel heran: Dauerhaft zu wenig bremst dich aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On average %@ kcal with a goal of %@ kcal. If something is missing, log more completely – otherwise eat your way back up to your goal: too little for too long slows you down."
           }
         }
       }
@@ -6971,12 +7151,32 @@
         }
       }
     },
+    "Mitteilungen erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow notifications"
+          }
+        }
+      }
+    },
     "Mitteilungen sind für Körperkompass ausgeschaltet – bitte in den iOS-Einstellungen erlauben.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Notifications are turned off for Körperkompass – please allow them in iOS Settings."
+          }
+        }
+      }
+    },
+    "Mitteilungen sind für Körperkompass nicht erlaubt. Tippe auf „Mitteilungen erlauben“ oder schalte sie in den iOS-Einstellungen ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are not allowed for Körperkompass. Tap “Allow notifications” or turn them on in iOS Settings."
           }
         }
       }
@@ -7407,6 +7607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zero calories, full effect."
+          }
+        }
+      }
+    },
+    "Nur %@ Stunden Schlaf im Schnitt. Geh diese Woche eine halbe Stunde früher ins Bett – das hilft auch gegen Heißhunger und beim Training.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only %@ hours of sleep on average. Go to bed half an hour earlier this week – that also helps against cravings and with training."
           }
         }
       }
@@ -8681,6 +8891,16 @@
         }
       }
     },
+    "Schlaf Ø %@ h": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep avg %@ h"
+          }
+        }
+      }
+    },
     "Schlaf – letzte 7 Tage": {
       "localizations": {
         "en": {
@@ -9081,6 +9301,16 @@
         }
       }
     },
+    "Serie %lld Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streak %lld days"
+          }
+        }
+      }
+    },
     "Server": {
       "localizations": {
         "en": {
@@ -9377,6 +9607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Strong, mate! There’s always one more!"
+          }
+        }
+      }
+    },
+    "Starke Woche – du bist auf Kurs. Nimm dir für die neue Woche eine Sache vor, die du beibehalten willst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strong week – you are on track. Pick one thing for the new week that you want to keep up."
           }
         }
       }
@@ -9991,6 +10231,16 @@
         }
       }
     },
+    "Trinken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drinks"
+          }
+        }
+      }
+    },
     "Trinken nicht vergessen 📝": {
       "localizations": {
         "en": {
@@ -10127,6 +10377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time"
+          }
+        }
+      }
+    },
+    "Um %lld Uhr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At %lld:00"
           }
         }
       }
@@ -10501,6 +10761,16 @@
         }
       }
     },
+    "Veränderung: %@ kg": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change: %@ kg"
+          }
+        }
+      }
+    },
     "Vollkornbrot mit Käse": {
       "localizations": {
         "en": {
@@ -10557,6 +10827,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Templates"
+          }
+        }
+      }
+    },
+    "Vorwoche: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous week: %@"
           }
         }
       }
@@ -11041,6 +11321,16 @@
         }
       }
     },
+    "Wie lief deine Woche? Tippe für Gewicht, Kalorien, Schlaf, Training und eine Empfehlung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How was your week? Tap for weight, calories, sleep, training and a recommendation."
+          }
+        }
+      }
+    },
     "Wie war das Training?": {
       "localizations": {
         "en": {
@@ -11221,6 +11511,36 @@
         }
       }
     },
+    "Wochenbericht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly report"
+          }
+        }
+      }
+    },
+    "Wochenbericht ansehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View weekly report"
+          }
+        }
+      }
+    },
+    "Wochentag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday"
+          }
+        }
+      }
+    },
     "Workouts": {
       "localizations": {
         "en": {
@@ -11317,6 +11637,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goal"
+          }
+        }
+      }
+    },
+    "Ziel %@ g": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %@ g"
+          }
+        }
+      }
+    },
+    "Ziel %@ kcal · an %lld von 7 Tagen erfasst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %@ kcal · logged on %lld of 7 days"
+          }
+        }
+      }
+    },
+    "Ziel %@ ml": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %@ ml"
           }
         }
       }
@@ -11777,6 +12127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anxious"
+          }
+        }
+      }
+    },
+    "Ø %@ von %@ kcal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avg %@ of %@ kcal"
           }
         }
       }
