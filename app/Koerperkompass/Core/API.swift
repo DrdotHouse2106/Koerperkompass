@@ -18,6 +18,7 @@ struct API {
         let ai: Bool
         var tts: Bool? = nil  // Sprachausgabe auf dem Server eingerichtet
         var reelkoch: Bool? = nil  // Rezepte aus Reels (Reelkoch) eingerichtet
+        var api: Int? = nil  // Stand der Schnittstelle; fehlt bei älteren Servern (= 1)
     }
 
     func call(_ method: String = "GET", _ path: String, json: Any? = nil) async throws -> Data {
@@ -27,7 +28,8 @@ struct API {
     /// Wie call, liefert zusätzlich die Antwort (z. B. für Kopfzeilen)
     func response(_ method: String = "GET", _ path: String, json: Any? = nil) async throws -> (Data, HTTPURLResponse?) {
         guard let url = URL(string: server + path) else { throw Failure(message: String(localized: "Ungültige Server-Adresse")) }
-        var req = URLRequest(url: url, timeoutInterval: path.hasPrefix("/api/ai") || path.hasPrefix("/api/recipes") ? 300 : path == "/api/tts" ? 60 : 15)
+        let costly = path.hasPrefix("/api/ai") || path.hasPrefix("/api/recipes")  // Claude-Aufrufe: dauern und kosten
+        var req = URLRequest(url: url, timeoutInterval: costly ? 300 : path == "/api/tts" || path.hasPrefix("/api/entries") ? 60 : 15)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -38,10 +40,12 @@ struct API {
         defer { Task { @MainActor in UIApplication.shared.endBackgroundTask(bg) } }
         var result: (Data, URLResponse)?
         do {
-            // Kurz abgerissene Verbindung (z. B. WLAN ↔ Mobilfunk, Funkloch): bis zu zweimal wiederholen
-            for attempt in 0..<3 where result == nil {
+            // Kurz abgerissene Verbindung (z. B. WLAN ↔ Mobilfunk, Funkloch): bis zu zweimal wiederholen. Nicht bei
+            // Claude-Aufrufen: Die Anfrage kann trotzdem angekommen sein, jede Wiederholung würde noch einmal berechnet.
+            let tries = costly ? 1 : 3
+            for attempt in 0..<tries where result == nil {
                 do { result = try await URLSession.shared.data(for: req) } catch let e as URLError
-                    where attempt < 2 && [.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost].contains(e.code) {
+                    where attempt < tries - 1 && [.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost].contains(e.code) {
                     AppLog.add("\(method) \(path) → \(e.code == .networkConnectionLost ? "Verbindung unterbrochen" : "kein Netz"), neuer Versuch")
                     try? await Task.sleep(for: .seconds(attempt + 1))
                 }

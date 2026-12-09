@@ -42,7 +42,10 @@ struct RootView: View {
         .onOpenURL { state.pendingLink = $0 }
         .onChange(of: phase) {
             AppLog.add("App \(phase == .active ? "aktiv" : phase == .background ? "im Hintergrund" : "inaktiv")")
-            if phase == .background { Task { await AppLog.flush(state.api) } }
+            if phase == .background {
+                state.flushSync(context)  // noch wartende Änderungen jetzt übertragen
+                Task { await AppLog.flush(state.api) }
+            }
             if phase == .active {
                 Task {
                     await state.importHealth(context)

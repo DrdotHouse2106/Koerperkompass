@@ -52,8 +52,10 @@ extension ModelContext {
     }
 
     /// Legt einen Eintrag an oder aktualisiert ihn, wenn sich die Werte geändert haben.
-    func upsert(id: String, module: String, date: String, values: [String: Any], dirty: Bool) {
+    /// `revive: false`: Ein gelöschter Eintrag bleibt gelöscht (Import aus Apple Health – sonst käme er bei jedem Öffnen zurück).
+    func upsert(id: String, module: String, date: String, values: [String: Any], dirty: Bool, revive: Bool = true) {
         if let e = entry(id) {
+            if e.deleted && !revive { return }
             if NSDictionary(dictionary: e.values).isEqual(to: values) && !e.deleted { return }
             e.values = values
             e.date = date

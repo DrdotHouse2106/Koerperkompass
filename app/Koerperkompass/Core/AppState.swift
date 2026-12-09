@@ -44,6 +44,7 @@ import UIKit
     private var profileDirty = false
     private var syncing = false
     private var syncAgain = false  // Änderung während eines laufenden Abgleichs → danach erneut abgleichen
+    private var syncTask: Task<Void, Never>?  // wartender Abgleich nach einer Änderung (siehe changed)
 
     init() {
         server = defaults.string(forKey: "server") ?? ""
@@ -141,45 +142,67 @@ import UIKit
 
             let dirty = try context.fetch(FetchDescriptor<Entry>(predicate: #Predicate { $0.dirty }))
             AppLog.add("Abgleich: \(dirty.count) zu senden, seit rev \(lastRev)" + dirty.prefix(20).map { "\n  ↑ " + AppLog.describe($0) }.joined())
-            if !dirty.isEmpty {
-                let sent = dirty.map { ($0, $0.updated) }
-                _ = try await api.call("POST", "/api/entries", json: dirty.map { Vault.sealEntry($0.json) })
+            // Senden in Blöcken (höchstens 100 Einträge und rund 4 MB je Anfrage) statt alles auf einmal – ein großer
+            // Rückstand, etwa nach dem Einschalten der Verschlüsselung, scheitert sonst als Ganzes an Zeitlimit oder Größe.
+            // „dirty“ fällt erst, wenn der jeweilige Block angekommen ist.
+            var blocks: [[Entry]] = [[]], size = 0
+            for e in dirty {
+                if !blocks[blocks.count - 1].isEmpty && (blocks[blocks.count - 1].count >= 100 || size + e.data.count > 3_000_000) {
+                    blocks.append([])
+                    size = 0
+                }
+                blocks[blocks.count - 1].append(e)
+                size += e.data.count
+            }
+            for block in blocks where !block.isEmpty {
+                let sent = block.map { ($0, $0.updated) }
+                _ = try await api.call("POST", "/api/entries", json: block.map { Vault.sealEntry($0.json) })
                 for (e, updated) in sent where e.updated == updated { e.dirty = false }
             }
 
-            let data = try await api.call("GET", "/api/entries?since=\(lastRev)")
-            let pulled = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
-            AppLog.add("Abgleich: \(pulled.count) vom Server" + pulled.prefix(20).map { r in
-                "\n  ↓ \(r["module"] ?? "")/\(String(describing: r["id"] ?? "").prefix(8)) upd=\(r["updated"] ?? "-") rev=\(r["rev"] ?? "-")\((r["deleted"] as? Bool) == true ? " gelöscht" : "")"
-            }.joined())
-            for r in pulled {
-                guard let id = r["id"] as? String, let module = r["module"] as? String else { continue }
-                let updated = (r["updated"] as? NSNumber)?.int64Value ?? 0
-                lastRev = max(lastRev, (r["rev"] as? NSNumber)?.int64Value ?? 0)
-                let e = context.entry(id) ?? {
-                    let e = Entry(id: id, module: module, values: [:], dirty: false)
-                    e.updated = 0
-                    context.insert(e)
-                    return e
-                }()
-                guard updated >= e.updated, !e.dirty else { continue }
-                // Verschlüsselte Inhalte entschlüsseln; lässt sich etwas nicht öffnen, bleibt der lokale Stand
-                let values = Vault.open(r["data"]) as? [String: Any]
-                if values == nil && r["data"] is String {
-                    // Verschlüsselt, aber hier noch kein Schlüssel (Tresor auf einem anderen Gerät eingeschaltet) → Passwort abfragen
-                    if !Vault.enabled { Vault.enabled = true }
-                    vaultLocked = Vault.locked
-                    AppLog.add("Abgleich: Eintrag nicht entschlüsselbar")
-                    continue
+            // Holen in Seiten: jede Seite eintragen und speichern, erst dann den Stand (lastRev) weitersetzen. Bricht der
+            // Abgleich ab oder schlägt das Speichern fehl, wird die Seite beim nächsten Mal erneut geholt statt übersprungen.
+            var more = true
+            while more {
+                let json = try JSONSerialization.jsonObject(with: try await api.call("GET", "/api/entries?since=\(lastRev)&limit=200"))
+                let page = json as? [String: Any]  // ältere Server kennen „limit“ nicht und schicken alles als Liste
+                let pulled = (page?["entries"] ?? json) as? [[String: Any]] ?? []
+                var next = (page?["next"] as? NSNumber)?.int64Value ?? lastRev
+                more = page?["more"] as? Bool ?? false
+                AppLog.add("Abgleich: \(pulled.count) vom Server" + pulled.prefix(20).map { r in
+                    "\n  ↓ \(r["module"] ?? "")/\(String(describing: r["id"] ?? "").prefix(8)) upd=\(r["updated"] ?? "-") rev=\(r["rev"] ?? "-")\((r["deleted"] as? Bool) == true ? " gelöscht" : "")"
+                }.joined())
+                for r in pulled {
+                    next = max(next, (r["rev"] as? NSNumber)?.int64Value ?? 0)
+                    guard let id = r["id"] as? String, let module = r["module"] as? String else { continue }
+                    let updated = (r["updated"] as? NSNumber)?.int64Value ?? 0
+                    let e = context.entry(id) ?? {
+                        let e = Entry(id: id, module: module, values: [:], dirty: false)
+                        e.updated = 0
+                        context.insert(e)
+                        return e
+                    }()
+                    guard updated >= e.updated, !e.dirty else { continue }
+                    // Verschlüsselte Inhalte entschlüsseln; lässt sich etwas nicht öffnen, bleibt der lokale Stand
+                    let values = Vault.open(r["data"]) as? [String: Any]
+                    if values == nil && r["data"] is String {
+                        // Verschlüsselt, aber hier noch kein Schlüssel (Tresor auf einem anderen Gerät eingeschaltet) → Passwort abfragen
+                        if !Vault.enabled { Vault.enabled = true }
+                        vaultLocked = Vault.locked
+                        AppLog.add("Abgleich: Eintrag nicht entschlüsselbar")
+                        continue
+                    }
+                    e.module = module
+                    e.date = r["date"] as? String ?? e.date
+                    e.values = values ?? [:]
+                    e.deleted = r["deleted"] as? Bool ?? false
+                    e.updated = updated
+                    e.dirty = false
                 }
-                e.module = module
-                e.date = r["date"] as? String ?? e.date
-                e.values = values ?? [:]
-                e.deleted = r["deleted"] as? Bool ?? false
-                e.updated = updated
-                e.dirty = false
+                try context.save()
+                if next <= lastRev { more = false }  // kein Fortschritt gemeldet: nicht endlos dieselbe Seite holen
+                lastRev = max(lastRev, next)
             }
-            try context.save()
             await pushProfile()
             await pushCard(context)
             await ClaudeShare.sync(self, context)  // Claude-Connector: Kurzfassung erneuern, Einträge aus Claude übernehmen
@@ -218,11 +241,27 @@ import UIKit
         }
     }
 
-    /// Nach jeder Änderung: lokal speichern und im Hintergrund abgleichen.
+    /// Nach jeder Änderung: sofort lokal speichern; abgeglichen wird erst nach 2 Sekunden Ruhe. Mehrere Änderungen
+    /// kurz hintereinander (Getränke abhaken, Sätze eintragen) ergeben so einen Abgleich statt einen je Tipp.
     func changed(_ context: ModelContext) {
         for e in context.insertedModelsArray.compactMap({ $0 as? Entry }) { AppLog.add("neu " + AppLog.describe(e)) }
         for e in context.changedModelsArray.compactMap({ $0 as? Entry }) { AppLog.add("geändert " + AppLog.describe(e)) }
         do { try context.save() } catch { AppLog.add("Speichern FEHLER: \(error.localizedDescription)") }
+        syncTask?.cancel()
+        syncTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            syncTask = nil  // ab hier läuft der Abgleich: eine weitere Änderung darf ihn nicht mehr abbrechen
+            await sync(context)
+            _ = await WeekReport.schedule(self, context)  // Zahlen im Wochenbericht auf dem neuen Stand halten
+        }
+    }
+
+    /// App geht in den Hintergrund: einen noch wartenden Abgleich sofort starten statt ihn zu verlieren
+    func flushSync(_ context: ModelContext) {
+        guard let waiting = syncTask else { return }
+        waiting.cancel()
+        syncTask = nil
         Task { await sync(context) }
     }
 
@@ -361,6 +400,15 @@ import UIKit
         changed(context)
     }
 
+    /// Mahlzeit eintragen – die eine Stelle dafür (Formular, Beschreibung, Favorit, Rezept): Was heute gegessen wurde,
+    /// geht bei verbundenem Apple Health auch dorthin. Danach changed() aufrufen.
+    func addMeal(_ values: [String: Any], day: String = Day.today, _ context: ModelContext) {
+        context.insert(Entry(module: "nutrition", date: day, values: values))
+        guard healthEnabled, day == Day.today else { return }
+        func n(_ key: String) -> Double { (values[key] as? NSNumber)?.doubleValue ?? 0 }
+        Health.saveMeal(name: values["name"] as? String ?? "", kcal: n("kcal"), protein: n("protein"), carbs: n("carbs"), fat: n("fat"))
+    }
+
     func delete(_ entry: Entry, _ context: ModelContext) {
         entry.deleted = true
         entry.touch()
@@ -377,20 +425,20 @@ import UIKit
     }
 
     /// Holt Aktivität, Schlaf und Gewicht aus Apple Health in den lokalen Speicher.
-    /// Zum Server gehen sie nur mit Zustimmung (healthUpload).
+    /// Zum Server gehen sie nur mit Zustimmung (healthUpload). Was in der App gelöscht wurde, bleibt gelöscht.
     func importHealth(_ context: ModelContext, days: Int = 30) async {
         guard healthEnabled, !demo else { return }
         for (day, values) in await Health.activity(days: days) {
-            context.upsert(id: "activity-" + day, module: "activity", date: day, values: values, dirty: healthUpload)
+            context.upsert(id: "activity-" + day, module: "activity", date: day, values: values, dirty: healthUpload, revive: false)
         }
         for m in await Health.bodyMeasurements(days: days) {
-            context.upsert(id: m.id, module: "body", date: m.date, values: m.values, dirty: healthUpload)
+            context.upsert(id: m.id, module: "body", date: m.date, values: m.values, dirty: healthUpload, revive: false)
         }
         for m in await Health.symptoms(days: days) {
-            context.upsert(id: m.id, module: "symptoms", date: m.date, values: m.values, dirty: healthUpload)
+            context.upsert(id: m.id, module: "symptoms", date: m.date, values: m.values, dirty: healthUpload, revive: false)
         }
         for m in await Health.moods(days: days) {
-            context.upsert(id: m.id, module: "mood", date: m.date, values: m.values, dirty: healthUpload)
+            context.upsert(id: m.id, module: "mood", date: m.date, values: m.values, dirty: healthUpload, revive: false)
         }
         changed(context)
     }
