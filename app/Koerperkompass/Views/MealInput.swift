@@ -162,6 +162,7 @@ struct MealInputSection: View {
                 }
             }
             .onChange(of: speech.heard) { if speech.listening { text = speech.heard } }
+            .onAudioStopped { if speech.listening { Task { text = await speech.stop() } } }  // Anruf: Aufnahme beenden, Text behalten
             .sheet(isPresented: $camera) { CameraPicker(image: $shot).ignoresSafeArea() }
             .onChange(of: shot) { if let shot { photos.append(shot); self.shot = nil } }
             .onChange(of: picks) {

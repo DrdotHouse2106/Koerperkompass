@@ -2,10 +2,19 @@ import SwiftData
 import UIKit
 import UserNotifications
 
-/// Gemeinsamer Datenspeicher – auch für Aktionen aus Mitteilungen, wenn die App nicht offen ist.
-let sharedContainer: ModelContainer = {
-    do { return try ModelContainer(for: Entry.self) } catch { fatalError("Datenspeicher: \(error)") }
+/// Lässt sich der Datenspeicher nicht öffnen, stürzt die App nicht mehr ab: Sie startet mit einem leeren Speicher nur im
+/// Arbeitsspeicher und zeigt statt der Inhalte eine Erklärung mit Auswegen (StoreFailureView). Die Datei bleibt unberührt.
+private let store: (container: ModelContainer, error: String?) = {
+    do { return (try ModelContainer(for: Entry.self), nil) } catch {
+        // Ersatz nur im Arbeitsspeicher – ganz ohne Speicher könnte die App nicht einmal die Erklärung anzeigen
+        return (try! ModelContainer(for: Entry.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)), "\(error)")
+    }
 }()
+
+/// Gemeinsamer Datenspeicher – auch für Aktionen aus Mitteilungen, wenn die App nicht offen ist.
+let sharedContainer = store.container
+/// Fehler beim Öffnen des Datenspeichers; nil = alles in Ordnung
+let storeError = store.error
 
 /// Trinkerinnerungen: Mitteilungen im gewählten Abstand, direkt aus der Mitteilung abhakbar.
 enum Reminders {
@@ -166,7 +175,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 : req.identifier.hasPrefix(WeekReport.notification) ? "week" : nil
             return
         }
-        guard id.hasPrefix("drink."), let drink = Drink.all.first(where: { "drink." + $0.id == id }) else { return }
+        guard storeError == nil, id.hasPrefix("drink."), let drink = Drink.all.first(where: { "drink." + $0.id == id }) else { return }
         let context = ModelContext(sharedContainer)
         context.insert(drink.entry())
         try? context.save()

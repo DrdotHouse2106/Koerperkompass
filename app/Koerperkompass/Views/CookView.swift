@@ -70,6 +70,7 @@ struct CookView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             stopHandsFree()
         }
+        .onAudioStopped { stopHandsFree() }  // Anruf oder Kopfhörer getrennt: nicht weiter zuhören und vorlesen
     }
 
     private var bar: some View {
@@ -135,6 +136,7 @@ struct CookView: View {
     private func startHandsFree() {
         focused = false
         handsFree = true
+        Speaker.hold("cook")  // Tonsitzung behalten, solange freihändig zugehört wird
         loop = Task {
             while handsFree && !Task.isCancelled {
                 await speaker.waitUntilDone()
@@ -148,6 +150,7 @@ struct CookView: View {
 
     private func stopHandsFree() {
         handsFree = false
+        Speaker.release("cook")
         loop?.cancel()
         speaker.stop()
         Task { _ = await speech.stop() }

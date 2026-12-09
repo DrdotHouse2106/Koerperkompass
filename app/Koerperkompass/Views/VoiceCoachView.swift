@@ -268,9 +268,14 @@ enum Persona: String, CaseIterable, Identifiable {
 
     func stop() {
         restTask?.cancel()
+        audioStopped()
+        Speaker.deactivate()
+    }
+
+    /// Anruf oder Kopfhörer getrennt: Sprechen und Zuhören beenden – die Einheit selbst läuft weiter
+    func audioStopped() {
         speaker.stop()
         Task { _ = await speech.stop() }
-        Speaker.deactivate()
     }
 }
 
@@ -391,5 +396,6 @@ struct VoiceCoachView: View {
             coach?.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
+        .onAudioStopped { coach?.audioStopped() }
     }
 }

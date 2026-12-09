@@ -2041,6 +2041,16 @@
         }
       }
     },
+    "Das Mikrofon ist gerade nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The microphone is not available right now."
+          }
+        }
+      }
+    },
     "Das Protokoll meldet Abläufe wie Tippen, Abgleich, Server-Aufrufe und Fehler an deinen eigenen Server – nur Kennungen und Zeitstempel, keine Gesundheitswerte. „Meine Daten senden“ legt einmalig eine lesbare Kopie aller deiner Daten (Profil, Einträge, Gesprächsprotokoll) auf deinem Server ab, damit sie ausgewertet werden kann – trotz Verschlüsselung, nur auf deinen Wunsch, nach 14 Tagen automatisch gelöscht. Nichts davon wird weitergegeben.": {
       "localizations": {
         "en": {
@@ -2077,6 +2087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "File could not be read"
+          }
+        }
+      }
+    },
+    "Datei sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save file"
           }
         }
       }
@@ -2127,6 +2147,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privacy"
+          }
+        }
+      }
+    },
+    "Datenspeicher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data store"
+          }
+        }
+      }
+    },
+    "Datenspeicher zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset data store"
+          }
+        }
+      }
+    },
+    "Datenspeicher zurücksetzen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset data store?"
           }
         }
       }
@@ -2431,6 +2481,16 @@
         }
       }
     },
+    "Deine Daten konnten auf diesem iPhone nicht geöffnet werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data could not be opened on this iPhone."
+          }
+        }
+      }
+    },
     "Deine Daten liegen auf deinem eigenen Server. Starte ihn (siehe Anleitung auf GitHub) und kopple die App mit dem Code aus dem Server-Log oder der Weboberfläche.": {
       "localizations": {
         "en": {
@@ -2441,12 +2501,32 @@
         }
       }
     },
+    "Deine Daten liegen außerdem auf deinem Server und werden von dort neu geladen, wenn du den Speicher zurücksetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data is also on your server and will be loaded again from there when you reset the store."
+          }
+        }
+      }
+    },
     "Deine Daten liegen nur auf diesem iPhone. Dein Server leitet nur noch Anfragen an Claude und die Stimme weiter und speichert nichts. Sichere deine Daten ab und zu über „Export erstellen“.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Your data is stored only on this iPhone. Your server only forwards requests to Claude and speech output and stores nothing. Back up your data now and then via “Create export”."
+          }
+        }
+      }
+    },
+    "Deine Daten liegen nur auf diesem iPhone. Sichere die Datei, bevor du etwas zurücksetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data is only on this iPhone. Save the file before you reset anything."
           }
         }
       }
@@ -2687,6 +2767,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "These values are estimates and no substitute for medical or nutritional advice."
+          }
+        }
+      }
+    },
+    "Die beschädigte Datei wird beiseitegelegt und die App startet leer. Deine bisherigen Einträge sind dann in der App nicht mehr sichtbar – sichere vorher die Datei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The damaged file is set aside and the app starts empty. Your previous entries will then no longer be visible in the app – save the file first."
+          }
+        }
+      }
+    },
+    "Die beschädigte Datei wird beiseitegelegt, die App startet mit einem leeren Speicher und lädt deine Daten neu vom Server. Änderungen, die noch nicht übertragen waren, fehlen danach.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The damaged file is set aside, the app starts with an empty store and loads your data again from the server. Changes that had not been transferred yet will be missing afterwards."
           }
         }
       }
@@ -3661,6 +3761,16 @@
         }
       }
     },
+    "Erledigt. Schließe die App jetzt ganz (im App-Umschalter nach oben wischen) und öffne sie neu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done. Now close the app completely (swipe up in the app switcher) and open it again."
+          }
+        }
+      }
+    },
     "Erleichtert": {
       "localizations": {
         "en": {
@@ -3791,6 +3901,16 @@
         }
       }
     },
+    "Es wurde nichts gelöscht: Die Datei mit deinen Einträgen liegt weiter auf dem iPhone. Oft hilft es, Speicherplatz freizugeben und die App ganz zu schließen und neu zu öffnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was deleted: the file with your entries is still on the iPhone. It often helps to free up storage and to close the app completely and open it again."
+          }
+        }
+      }
+    },
     "Espresso": {
       "localizations": {
         "en": {
@@ -3867,6 +3987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foam roller"
+          }
+        }
+      }
+    },
+    "Fehler: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error: %@"
           }
         }
       }
@@ -9971,6 +10101,16 @@
         }
       }
     },
+    "Teile alle aufgeführten Dateien, z. B. in „Dateien“ sichern. Daraus lassen sich die Einträge wiederherstellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share all listed files, e.g. save them to “Files”. The entries can be restored from them."
+          }
+        }
+      }
+    },
     "Teilen": {
       "localizations": {
         "en": {
@@ -10587,6 +10727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plank – 3 × 45 s"
+          }
+        }
+      }
+    },
+    "Unterbrochen. Tippe auf Start, um neu zu beginnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted. Tap start to begin again."
           }
         }
       }
@@ -11907,6 +12057,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gain weight"
+          }
+        }
+      }
+    },
+    "Zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
           }
         }
       }

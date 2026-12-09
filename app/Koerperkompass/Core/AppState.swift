@@ -96,6 +96,7 @@ import UIKit
     func reset(_ context: ModelContext) {
         try? context.delete(model: Entry.self)
         try? context.save()
+        Speaker.clearCache()  // vorgelesene Coach-Antworten des bisherigen Kontos
         // Der Schlüssel bleibt im iCloud-Schlüsselbund: Löschen nähme ihn auch den anderen eigenen Geräten. Vergessen wird
         // nur, welcher Tresor zu dieser Kopplung gehört – beim nächsten Koppeln stellt adoptVault das neu fest.
         Vault.enabled = false

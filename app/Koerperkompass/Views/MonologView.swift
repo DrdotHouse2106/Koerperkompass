@@ -55,6 +55,12 @@ struct MonologView: View {
         .navigationTitle("Dauer-Coach")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { stop() }
+        // Anruf oder Kopfhörer getrennt: anhalten – sonst liefe der Vortrag stumm weiter und ließe weitere Abschnitte schreiben
+        .onAudioStopped {
+            guard running else { return }
+            stop()
+            error = String(localized: "Unterbrochen. Tippe auf Start, um neu zu beginnen.")
+        }
     }
 
     private func fetch(_ n: Int, previous: String) async -> [String] {
@@ -70,6 +76,7 @@ struct MonologView: View {
         speaker.api = state.ttsAvailable ? state.api : nil
         speaker.persona = lang == "en" ? "darkEn" : "dark"
         UIApplication.shared.isIdleTimerDisabled = true
+        Speaker.hold("monolog")  // Tonsitzung für den ganzen Vortrag behalten (Klangteppich, Pausen zwischen den Abschnitten)
         task = Task {
             line = String(localized: "Einen Moment …")
             var lines = await fetch(1, previous: "")
@@ -98,6 +105,7 @@ struct MonologView: View {
         task = nil
         speaker.stop()
         drone.stop()
+        Speaker.release("monolog")
         UIApplication.shared.isIdleTimerDisabled = false
     }
 }

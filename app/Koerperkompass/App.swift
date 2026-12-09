@@ -25,7 +25,9 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if !state.isConnected {
+            if let storeError {
+                StoreFailureView(error: storeError)
+            } else if !state.isConnected {
                 ConnectView()
             } else if state.vaultLocked {
                 VaultUnlockView()
@@ -42,11 +44,13 @@ struct RootView: View {
         .onOpenURL { state.pendingLink = $0 }
         .onChange(of: phase) {
             AppLog.add("App \(phase == .active ? "aktiv" : phase == .background ? "im Hintergrund" : "inaktiv")")
-            if phase == .background {
+            if phase == .background && storeError == nil {
                 state.flushSync(context)  // noch wartende Änderungen jetzt übertragen
                 Task { await AppLog.flush(state.api) }
             }
-            if phase == .active {
+            // Ohne lesbaren Datenspeicher nichts abgleichen: Der Stand (lastRev) liefe sonst der Datei davon
+            if phase == .active && storeError == nil {
+                Task.detached(priority: .utility) { Speaker.pruneCache() }  // alte vorgelesene Töne aufräumen
                 Task {
                     await state.importHealth(context)
                     await state.sync(context)

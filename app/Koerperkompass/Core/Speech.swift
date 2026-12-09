@@ -1,6 +1,8 @@
 import AVFoundation
+import Combine
 import CryptoKit
 import Speech
+import SwiftUI
 
 /// Spracheingabe (nach Möglichkeit auf dem iPhone): start() hört zu, stop() liefert den erkannten Text.
 @Observable @MainActor final class SpeechInput {
@@ -18,6 +20,7 @@ import Speech
     // abgeschlossene Abschnitte werden hier gesammelt, damit nichts verloren geht.
     private var done = ""
     private var current = ""
+    private let holder = UUID().uuidString  // Kennung dieser Eingabe als Nutzer der Tonsitzung
 
     private func update(_ text: String, segmentEnded: Bool) {
         // Liefert iOS doch den ganzen bisherigen Text (Erkennung über Apple-Server), nicht doppelt anhängen
@@ -57,6 +60,7 @@ import Speech
         }
         do {
             try Speaker.activateSession(record: true)
+            Speaker.hold(holder)
             let route = AVAudioSession.sharedInstance().currentRoute
             AppLog.add("Mikro: " + route.inputs.map { "\($0.portType.rawValue) (\($0.portName))" }.joined(separator: ", ")
                 + " → Ausgabe: " + route.outputs.map(\.portType.rawValue).joined(separator: ", "))
@@ -64,8 +68,11 @@ import Speech
             req.shouldReportPartialResults = true
             if recognizer?.supportsOnDeviceRecognition == true { req.requiresOnDeviceRecognition = true }
             request = req
-            let input = engine.inputNode
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in req.append(buffer) }
+            let input = engine.inputNode, format = input.outputFormat(forBus: 0)
+            // Kein Eingang verfügbar (z. B. Mikrofon von einem Anruf belegt): Ein Tap mit 0 Hz ließe die App abstürzen
+            guard format.sampleRate > 0 else { throw API.Failure(message: String(localized: "Das Mikrofon ist gerade nicht verfügbar.")) }
+            input.removeTap(onBus: 0)  // ein zweiter Tap auf demselben Eingang ließe die App abstürzen
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer) }
             engine.prepare()
             try engine.start()
             heard = ""
@@ -80,6 +87,11 @@ import Speech
                 Task { @MainActor in self?.update(text, segmentEnded: ended) }
             }
         } catch {
+            // Start gescheitert: Tap wieder entfernen (der nächste Versuch stürzte sonst ab) und die Tonsitzung freigeben
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+            request = nil
+            Speaker.release(holder)
             self.error = error.localizedDescription
         }
     }
@@ -93,6 +105,7 @@ import Speech
         listening = false
         try? await Task.sleep(for: .milliseconds(600))  // letzte Wörter abwarten
         task?.cancel()
+        if !listening { Speaker.release(holder) }  // nicht, wenn inzwischen schon wieder zugehört wird
         return heard.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -124,8 +137,35 @@ import Speech
         try audio.setActive(true)
     }
 
+    // MARK: Tonsitzung abgeben
+
+    /// Wer die Tonsitzung gerade braucht: jede Eingabe, die zuhört, jede Ausgabe, die spricht, und laufende Gespräche
+    private static var holders = Set<String>()
+
+    /// Tonsitzung belegen. Gespräche (zuhören ↔ nachdenken ↔ sprechen) belegen sie für ihre ganze Dauer, damit sie in
+    /// den Pausen dazwischen nicht abgegeben wird.
+    static func hold(_ who: String) { holders.insert(who) }
+
+    /// Freigeben. Braucht sie niemand mehr, wird die Tonsitzung abgegeben – erst dann spielt Musik anderer Apps
+    /// wieder in voller Lautstärke (wegen .duckOthers blieb sie sonst nach dem ersten Satz dauerhaft leise).
+    static func release(_ who: String) {
+        guard holders.remove(who) != nil, holders.isEmpty else { return }
+        deactivate()
+    }
+
+    private let holder = UUID().uuidString  // Kennung dieser Ausgabe als Nutzer der Tonsitzung
+    private var idle: Task<Void, Never>?
+
     func speak(_ text: String, rate: Float = AVSpeechUtteranceDefaultSpeechRate, pitch: Float = 1) {
         try? Self.activateSession()
+        // Nach dem letzten Satz freigeben – mit kurzer Frist, damit die Sitzung zwischen zwei Sätzen nicht flattert
+        Self.hold(holder)
+        idle?.cancel()
+        idle = Task {
+            await waitUntilDone()
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { Self.release(holder) }
+        }
         let clean = Self.speakable(text)
         let useServer = api != nil && (UserDefaults.standard.object(forKey: "serverVoice") as? Bool ?? true)
         guard useServer, let api else { speakLocal(clean, rate: rate, pitch: pitch); return }
@@ -221,7 +261,10 @@ import Speech
         let key = SHA256.hash(data: Data("\(persona)|\(text)".utf8)).map { String(format: "%02x", $0) }.joined()
         let dir = URL.cachesDirectory.appendingPathComponent("tts", isDirectory: true)
         let file = dir.appendingPathComponent(key + ".wav")
-        if let data = try? Data(contentsOf: file) { return data }
+        if let data = try? Data(contentsOf: file) {
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)  // zuletzt benutzt (siehe pruneCache)
+            return data
+        }
         guard let result = try? await api.response("POST", "/api/tts", json: ["text": text, "persona": persona, "private": UserDefaults.standard.bool(forKey: "localOnly")]) else { return nil }
         let (data, resp) = result
         guard data.count > 44, data.prefix(4) == Data("RIFF".utf8) else { return nil }
@@ -231,6 +274,28 @@ import Speech
             try? data.write(to: file)
         }
         return data
+    }
+
+    /// Zwischengespeicherte Töne begrenzen: Was 30 Tage nicht benutzt wurde oder über 150 MB hinausgeht (älteste
+    /// zuerst), wird gelöscht – bisher wuchs der Ordner unbegrenzt.
+    nonisolated static func pruneCache(maxBytes: Int = 150_000_000, maxAge: TimeInterval = 30 * 86400) {
+        let dir = URL.cachesDirectory.appendingPathComponent("tts", isDirectory: true)
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: Array(keys)) else { return }
+        let infos = files.map { f -> (url: URL, used: Date, size: Int) in
+            let v = try? f.resourceValues(forKeys: keys)
+            return (f, v?.contentModificationDate ?? .distantPast, v?.fileSize ?? 0)
+        }
+        var total = 0
+        for i in infos.sorted(by: { $0.used > $1.used }) {  // zuletzt benutzte zuerst behalten
+            total += i.size
+            if total > maxBytes || Date().timeIntervalSince(i.used) > maxAge { try? FileManager.default.removeItem(at: i.url) }
+        }
+    }
+
+    /// Alle zwischengespeicherten Töne löschen – beim Trennen der Verbindung: Es sind vorgelesene Coach-Antworten
+    nonisolated static func clearCache() {
+        try? FileManager.default.removeItem(at: URL.cachesDirectory.appendingPathComponent("tts", isDirectory: true))
     }
 
     func stop() {
@@ -281,5 +346,20 @@ import Speech
 
     static func deactivate() {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+extension View {
+    /// Der Ton wurde von außen unterbrochen (Anruf, Wecker, Siri) oder das Ausgabegerät ist weg (Kopfhörer abgezogen,
+    /// AirPods aus dem Ohr): Sprechen und Zuhören beenden, statt unbemerkt weiterzulaufen oder aus dem Lautsprecher
+    /// weiterzureden.
+    func onAudioStopped(_ action: @escaping () -> Void) -> some View {
+        let center = NotificationCenter.default
+        return onReceive(center.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { n in
+            if n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { action() }
+        }
+        .onReceive(center.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { n in
+            if n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { action() }
+        }
     }
 }

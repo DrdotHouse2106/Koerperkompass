@@ -251,6 +251,7 @@ struct DarkPage: View {
             }
         }
         .onDisappear { stop() }
+        .onAudioStopped { stop() }  // Anruf oder Kopfhörer getrennt: nicht stumm oder aus dem Lautsprecher weiterlesen
     }
 
     private func play() {

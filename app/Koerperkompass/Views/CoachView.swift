@@ -260,6 +260,13 @@ struct CoachView: View {
         .background(.ultraThinMaterial)
         .onChange(of: speech.heard) { if speech.listening && !talking { input = speech.heard } }
         .onDisappear { if talking { stopTalk() } }
+        // Anruf oder Kopfhörer getrennt: Gespräch, Vorlesen und Zuhören beenden
+        .onAudioStopped {
+            if talking { stopTalk() } else {
+                speaker.stop()
+                if speech.listening { Task { _ = await speech.stop() } }
+            }
+        }
         .disabled(!state.aiAvailable)
     }
 
@@ -386,6 +393,7 @@ struct CoachView: View {
         speaker.stop()
         inputFocused = false
         talking = true
+        Speaker.hold("talk")  // Tonsitzung für das ganze Gespräch behalten, auch während der Coach nachdenkt
         talkTask = Task {
             speaker.api = state.ttsAvailable ? state.api : nil
             var next: String?  // Antwort auf die Eintragen-Frage, die eigentlich etwas anderes war
@@ -434,11 +442,13 @@ struct CoachView: View {
                 }
             }
             talking = false
+            Speaker.release("talk")
         }
     }
 
     private func stopTalk() {
         talking = false
+        Speaker.release("talk")
         talkTask?.cancel()
         speaker.stop()
         Task { _ = await speech.stop() }
