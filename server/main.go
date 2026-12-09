@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -88,7 +89,26 @@ func openDB(path string) error {
 	migrateMCP()
 	migrateDebugDump()
 	db.Exec(`ALTER TABLE users ADD COLUMN vault TEXT NOT NULL DEFAULT ''`) // Ende-zu-Ende-Verschlüsselung
+	if err = migrateRev(); err != nil {
+		return err
+	}
 	return migrateFriends()
+}
+
+// Abgleich-Zähler: Jeder geschriebene Eintrag bekommt die nächste Nummer (rev) aus der Tabelle meta. Früher war rev
+// die Wanduhr in Nanosekunden – sprang sie zurück, gingen neue Einträge an den Geräten vorbei.
+// Damit die gemerkten Stände der Geräte gültig bleiben, beginnt der Zähler oberhalb aller bisherigen Werte: bei der
+// Uhrzeit der Umstellung (falls Einträge inzwischen gelöscht wurden) und mindestens beim höchsten vorhandenen rev.
+// Letzteres wird bei jedem Start nachgezogen – falls zwischendurch eine ältere Server-Version geschrieben hat.
+func migrateRev() error {
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`); err != nil {
+		return err
+	}
+	if _, err := db.Exec(`INSERT OR IGNORE INTO meta(key, value) VALUES('rev', ?)`, time.Now().UnixNano()); err != nil {
+		return err
+	}
+	_, err := db.Exec(`UPDATE meta SET value = MAX(value, (SELECT COALESCE(MAX(rev), 0) FROM entries)) WHERE key='rev'`)
+	return err
 }
 
 const schema = `

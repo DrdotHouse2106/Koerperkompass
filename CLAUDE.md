@@ -34,7 +34,7 @@ server/                  Go-Server, eine Binary, SQLite (modernc.org/sqlite, ohn
 
 Alle Module teilen sich **eine** Tabelle bzw. ein SwiftData-Modell `Entry`:
 `id`, `module`, `date` (JJJJ-MM-TT), `data` (JSON mit den Feldern), `updated` (ms, neuere gewinnt), `deleted`.
-Der Server vergibt pro Schreibvorgang eine `rev`; die App holt mit `GET /api/entries?since=<rev>` nur Neues.
+Der Server vergibt pro geschriebenem Eintrag eine `rev` (fortlaufender Zähler in der Tabelle `meta`, nicht die Uhr); die App holt mit `GET /api/entries?since=<rev>&limit=<n>` nur Neues, in Seiten (ohne `limit` alles auf einmal – ältere App-Versionen).
 Geänderte Einträge sind lokal `dirty` und werden beim nächsten Abgleich übertragen (offline-fähig).
 
 ## Modul-Schema
@@ -95,6 +95,6 @@ Kompass-Analyse, Abgleich, Export/Import und die Claude-Auswertung funktionieren
 ## Prüfen
 
 ```bash
-cd server && go vet ./... && go build ./...
+cd server && go vet ./... && go test ./...
 cd app && xcodegen generate && xcodebuild -scheme Koerperkompass -destination 'generic/platform=iOS Simulator' build
 ```

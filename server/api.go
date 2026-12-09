@@ -27,11 +27,15 @@ type Entry struct {
 	Rev     int64           `json:"rev,omitempty"` // vom Server vergeben, für den Abgleich
 }
 
+// apiVersion steht in /api/status („api“), damit die App weiß, was der Server kann (fehlt das Feld: 1).
+// 2: Abgleich in Seiten (GET /api/entries?limit=), rev als Zähler, Tresor-Schutz (409), KI-Tagesgrenze (429).
+const apiVersion = 2
+
 func routes() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /{$}", page)
 	m.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{"name": "koerperkompass", "version": version, "ai": aiEnabled(), "tts": env("KK_TTS_URL", "") != "", "reelkoch": reelkochEnabled(), "recipeLinks": true})
+		writeJSON(w, map[string]any{"name": "koerperkompass", "version": version, "ai": aiEnabled(), "tts": env("KK_TTS_URL", "") != "", "reelkoch": reelkochEnabled(), "recipeLinks": true, "api": apiVersion})
 	})
 	m.HandleFunc("GET /api/modules", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, modules) })
 	m.HandleFunc("POST /api/pair", pairHandler)
@@ -227,15 +231,59 @@ func deleteData(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// listEntries liefert alle Einträge mit rev > since (inkl. gelöschter, damit Geräte sie entfernen).
+// GET /api/entries?since=<rev>[&limit=<n>] – Einträge mit rev > since, aufsteigend nach rev (inkl. gelöschter,
+// damit Geräte sie entfernen).
+// Ohne limit (ältere App-Versionen): alles auf einmal als JSON-Liste.
+// Mit limit (1–1000): eine Seite als {"entries": […], "more": bool, "next": rev} – höchstens limit Einträge und
+// rund pageBytes Inhalt (mindestens ein Eintrag, auch wenn er allein größer ist). Weiter geht es mit since=next,
+// solange more gesetzt ist.
+const pageBytes = 4 << 20
+
 func listEntries(w http.ResponseWriter, r *http.Request) {
-	since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
-	es, err := queryEntries(`user_id=? AND rev>?`, uid(r), since)
+	q := r.URL.Query()
+	since, _ := strconv.ParseInt(q.Get("since"), 10, 64)
+	if q.Get("limit") == "" {
+		es, err := queryEntries(`user_id=? AND rev>?`, uid(r), since)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		writeJSON(w, es)
+		return
+	}
+	limit, err := strconv.Atoi(q.Get("limit"))
+	if err != nil || limit < 1 {
+		http.Error(w, "limit muss eine Zahl ab 1 sein", http.StatusBadRequest)
+		return
+	}
+	limit = min(limit, 1000)
+	rows, err := db.Query(`SELECT id, module, date, data, updated, deleted, rev FROM entries WHERE user_id=? AND rev>? ORDER BY rev LIMIT ?`,
+		uid(r), since, limit+1) // einer mehr, um „more“ zu erkennen
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	writeJSON(w, es)
+	defer rows.Close()
+	es, more, next, size := []Entry{}, false, since, 0
+	for rows.Next() {
+		var e Entry
+		var data string
+		if err := rows.Scan(&e.ID, &e.Module, &e.Date, &data, &e.Updated, &e.Deleted, &e.Rev); err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		if len(es) == limit || (len(es) > 0 && size+len(data) > pageBytes) {
+			more = true
+			break
+		}
+		e.Data = json.RawMessage(data)
+		es, next, size = append(es, e), e.Rev, size+len(data)
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	writeJSON(w, map[string]any{"entries": es, "more": more, "next": next})
 }
 
 func queryEntries(where string, args ...any) ([]Entry, error) {
@@ -256,12 +304,22 @@ func queryEntries(where string, args ...any) ([]Entry, error) {
 }
 
 // saveEntries schreibt Einträge; ältere Stände überschreiben keine neueren.
+// Jeder Eintrag bekommt die nächste Nummer des Abgleich-Zählers (siehe migrateRev) – in derselben Transaktion,
+// also lückenlos aufsteigend in der Reihenfolge, in der die Schreibvorgänge sichtbar werden.
 func saveEntries(userID int64, es []Entry) error {
+	if len(es) == 0 {
+		return nil
+	}
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	var rev int64
+	if err := tx.QueryRow(`UPDATE meta SET value=value+? WHERE key='rev' RETURNING value`, len(es)).Scan(&rev); err != nil {
+		return err
+	}
+	rev -= int64(len(es))
 	for i, e := range es {
 		if e.ID == "" || e.Module == "" {
 			continue
@@ -272,7 +330,7 @@ func saveEntries(userID int64, es []Entry) error {
 		_, err := tx.Exec(`INSERT INTO entries(user_id, id, module, date, data, updated, deleted, rev) VALUES(?,?,?,?,?,?,?,?)
 			ON CONFLICT(user_id, id) DO UPDATE SET module=excluded.module, date=excluded.date, data=excluded.data,
 			updated=excluded.updated, deleted=excluded.deleted, rev=excluded.rev WHERE excluded.updated >= entries.updated`,
-			userID, e.ID, e.Module, e.Date, string(e.Data), e.Updated, e.Deleted, time.Now().UnixNano()+int64(i))
+			userID, e.ID, e.Module, e.Date, string(e.Data), e.Updated, e.Deleted, rev+int64(i)+1)
 		if err != nil {
 			return err
 		}
@@ -308,12 +366,37 @@ func getVault(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(v))
 }
 
+// PUT /api/vault – speichert die Tresor-Box (Datenschlüssel, verschlüsselt mit Passwort bzw. Wiederherstellungsschlüssel).
+// Nicht ungeprüft: Die Box muss vollständig sein, und ein Tresor mit anderem Datenschlüssel darf einen vorhandenen
+// nur ersetzen, solange das Konto leer ist – sonst wären die schon verschlüsselten Einträge und das Profil für
+// Passwort und Wiederherstellungsschlüssel verloren. Ein Passwortwechsel lässt rsalt/rwrapped unverändert und geht immer.
 func putVault(w http.ResponseWriter, r *http.Request) {
-	var v json.RawMessage
-	if !readJSON(w, r, &v) {
+	var raw json.RawMessage
+	if !readJSON(w, r, &raw) {
 		return
 	}
-	db.Exec(`UPDATE users SET vault=? WHERE id=?`, string(v), uid(r))
+	type box struct {
+		Rounds   int    `json:"rounds"`
+		RSalt    string `json:"rsalt"`
+		RWrapped string `json:"rwrapped"`
+	}
+	var b, old box
+	if json.Unmarshal(raw, &b) != nil || len(raw) > 4096 || b.Rounds < 100000 || b.RSalt == "" || b.RWrapped == "" {
+		http.Error(w, "Tresor unvollständig oder ungültig", http.StatusBadRequest)
+		return
+	}
+	var cur, profile string
+	var entries int
+	db.QueryRow(`SELECT vault, profile, (SELECT COUNT(*) FROM entries WHERE user_id=users.id AND deleted=0) FROM users WHERE id=?`, uid(r)).Scan(&cur, &profile, &entries)
+	if json.Unmarshal([]byte(cur), &old) == nil && old.RWrapped != "" && (old.RSalt != b.RSalt || old.RWrapped != b.RWrapped) &&
+		(entries > 0 || (profile != "" && profile != "{}")) {
+		http.Error(w, "Für dieses Konto gibt es schon einen Tresor mit Daten. Bitte mit Passwort oder Wiederherstellungsschlüssel entsperren, statt einen neuen anzulegen.", http.StatusConflict)
+		return
+	}
+	if _, err := db.Exec(`UPDATE users SET vault=? WHERE id=?`, string(raw), uid(r)); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

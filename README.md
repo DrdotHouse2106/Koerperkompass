@@ -391,13 +391,14 @@ Alle Endpunkte außer `status`, `modules` und `pair` brauchen `Authorization: Be
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/api/status` | Version, ob Claude aktiv ist |
+| GET | `/api/status` | Version, ob Claude aktiv ist, Stand der Schnittstelle (`api`, derzeit 2) |
 | GET | `/api/modules` | Modul-Schema |
 | POST | `/api/pair` | `{code, device}` → `{token}` |
 | POST | `/api/invite` | `{sameUser}` → `{code}` |
 | GET/PUT | `/api/profile` | Profil und Ziele |
-| GET | `/api/entries?since=<rev>` | Einträge seit Revision (Abgleich) |
-| POST | `/api/entries` | Einträge anlegen/ändern/löschen (`deleted: true`) |
+| GET | `/api/entries?since=<rev>&limit=<n>` | Einträge seit Revision (Abgleich), in Seiten: `{entries, more, next}` – höchstens `limit` (bis 1000) Einträge und rund 4 MB je Seite, weiter mit `since=next`, solange `more`. Ohne `limit` (ältere App-Versionen) alles auf einmal als Liste |
+| POST | `/api/entries` | Einträge anlegen/ändern/löschen (`deleted: true`), nur verschlüsselt (sonst 422). `rev` ist ein fortlaufender Zähler des Servers |
+| GET/PUT | `/api/vault` | Tresor: der verschlüsselte Datenschlüssel. Ein anderer Tresor ersetzt einen vorhandenen nur bei leerem Konto (sonst 409) |
 | GET/POST | `/api/export`, `/api/import` | alles als JSON |
 | POST | `/api/ai/photo`, `/api/ai/analysis`, `/api/ai/plan`, `/api/ai/next`, `/api/ai/coach`, `/api/ai/motivation`, `/api/ai/voice`, `/api/ai/meal` | nur mit `ANTHROPIC_API_KEY` |
 | PUT | `/api/card` | eigene Spielerkarte (nur Spielwerte) |
