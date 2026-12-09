@@ -76,11 +76,9 @@ import UIKit
         aiAvailable = status.ai
             ttsAvailable = status.tts ?? false; reelkochAvailable = status.reelkoch ?? false
         serverVersion = status.version
-        // Tresor auf dem Server? Dann braucht dieses Gerät das Passwort, bevor es Daten lesen kann
-        if let data = try? await self.api.call("GET", "/api/vault"), (try? JSONDecoder().decode(Vault.Box.self, from: data)) != nil {
-            Vault.enabled = true
-            vaultLocked = Vault.locked
-        }
+        // Tresor auf dem Server? Dann gehört er zu diesem Konto: Der Schlüssel kommt aus dem iCloud-Schlüsselbund,
+        // sonst braucht dieses Gerät Passwort oder Wiederherstellungsschlüssel, bevor es Daten lesen kann
+        if let box = try? await vaultBox() { await adoptVault(box) }
         if let data = try? await self.api.call("GET", "/api/profile") {
             if let p = decodeProfile(data) { applyServerProfile(p) } else { pendingProfile = data }
         }
@@ -97,8 +95,10 @@ import UIKit
     func reset(_ context: ModelContext) {
         try? context.delete(model: Entry.self)
         try? context.save()
+        // Der Schlüssel bleibt im iCloud-Schlüsselbund: Löschen nähme ihn auch den anderen eigenen Geräten. Vergessen wird
+        // nur, welcher Tresor zu dieser Kopplung gehört – beim nächsten Koppeln stellt adoptVault das neu fest.
         Vault.enabled = false
-        Vault.key = nil
+        Vault.current = ""
         vaultLocked = false
         pendingProfile = nil
         token = nil
@@ -131,12 +131,11 @@ import UIKit
             ttsAvailable = status.tts ?? false; reelkochAvailable = status.reelkoch ?? false
             serverVersion = status.version
             if localOnly { syncError = nil; return }  // Daten bleiben auf dem iPhone
-            // Verschlüsselung standardmäßig: einmal prüfen, ob es auf dem Server schon einen Tresor gibt
-            // (dann gehört er zu diesem Konto – Schlüssel kommt aus dem iCloud-Schlüsselbund), sonst neu anlegen
-            if !Vault.enabled && !demo && !defaults.bool(forKey: "vaultChecked") {
-                let box = try JSONSerialization.jsonObject(with: try await api.call("GET", "/api/vault")) as? [String: Any] ?? [:]
-                if box.isEmpty { pendingRecovery = try await enableVault(password: nil, context) } else { Vault.enabled = true }
-                defaults.set(true, forKey: "vaultChecked")
+            // Verschlüsselung ist Pflicht: Solange dieser Kopplung kein Tresor zugeordnet ist, den Tresor des Kontos
+            // übernehmen oder neu anlegen. Das gilt nach jedem Koppeln neu (kein gemerktes „schon geprüft“) und für
+            // Altbestände, deren Schlüssel noch im gemeinsamen Schlüsselbund-Eintrag liegt.
+            if !Vault.enabled || Vault.current == nil {
+                if let box = try await vaultBox() { await adoptVault(box) } else { _ = try await enableVault(password: nil, context) }
             }
             if Vault.locked { vaultLocked = true; syncError = String(localized: "Verschlüsselt – bitte Passwort eingeben"); return }
 
@@ -258,20 +257,60 @@ import UIKit
         profileDirty = false
     }
 
-    private func vaultBox() async throws -> Vault.Box {
-        try JSONDecoder().decode(Vault.Box.self, from: try await api.call("GET", "/api/vault"))
+    /// Tresor-Angaben des Kontos vom Server; nil = es gibt noch keinen. Unlesbare Angaben sind ein Fehler,
+    /// damit nie ein vorhandener Tresor für „keiner“ gehalten und überschrieben wird.
+    private func vaultBox() async throws -> Vault.Box? {
+        let data = try await api.call("GET", "/api/vault")
+        if (try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]).isEmpty { return nil }
+        return try JSONDecoder().decode(Vault.Box.self, from: data)
+    }
+
+    private func requireVaultBox() async throws -> Vault.Box {
+        guard let box = try await vaultBox() else { throw API.Failure(message: String(localized: "Auf dem Server liegt kein Schlüssel für dieses Konto.")) }
+        return box
+    }
+
+    /// Tresor des Kontos dieser Kopplung zuordnen. Der Schlüssel liegt im Schlüsselbund unter der Kennung genau dieses
+    /// Tresors; fehlt er dort, ist die App gesperrt, bis Passwort oder Wiederherstellungsschlüssel eingegeben sind.
+    private func adoptVault(_ box: Vault.Box) async {
+        let id = Vault.id(box)
+        if Vault.key(for: id) == nil, let old = Vault.legacyKey {
+            // Altbestand: ein gemeinsamer Schlüsselbund-Eintrag für alle Konten. Nur übernehmen, wenn der Schlüssel
+            // nachweislich zu diesem Konto gehört, also das verschlüsselte Profil auf dem Server öffnet.
+            switch await opensProfile(old) {
+            case true?: Vault.store(old, for: id)
+            case nil where Vault.current == nil && Vault.enabled: return  // noch nicht prüfbar – beim nächsten Abgleich erneut
+            default: break
+            }
+        }
+        Vault.current = id
+        Vault.enabled = true
+        vaultLocked = Vault.locked
+        // Ein noch nicht gesicherter Wiederherstellungsschlüssel gilt nur, wenn er zu genau diesem Tresor gehört
+        // (z. B. nach unterbrochenem Einrichten kann er von einem Tresor stammen, der nie auf dem Server ankam)
+        if let r = Keychain.get("vaultRecovery") { pendingRecovery = Vault.unlock(box, recovery: r) != nil ? r : nil }
+    }
+
+    /// Öffnet dieser Schlüssel das verschlüsselte Profil auf dem Server? nil = nicht prüfbar (kein Profil, kein Netz)
+    private func opensProfile(_ key: SymmetricKey) async -> Bool? {
+        guard let data = try? await api.call("GET", "/api/profile"),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let enc = obj["enc"] as? String, enc.hasPrefix(Vault.prefix) else { return nil }
+        return Vault.open(enc, key: key) != nil
     }
 
     /// Entsperren mit Passwort oder Wiederherstellungsschlüssel (z. B. auf einem neuen Gerät)
     func unlockVault(password: String? = nil, recovery: String? = nil, _ context: ModelContext) async throws {
-        let box = try await vaultBox()
+        let box = try await requireVaultBox()
         var key: SymmetricKey?
         if let password { key = Vault.unlock(box, password: password) }
         if let recovery { key = Vault.unlock(box, recovery: recovery) }
         guard let key else {
             throw API.Failure(message: password != nil ? String(localized: "Passwort falsch") : String(localized: "Wiederherstellungsschlüssel falsch"))
         }
-        Vault.key = key
+        Vault.store(key, for: Vault.id(box))
+        Vault.current = Vault.id(box)
+        Vault.enabled = true
         vaultLocked = false
         lastRev = 0  // alles noch einmal holen und entschlüsseln
         if pendingProfile == nil { pendingProfile = try? await api.call("GET", "/api/profile") }
@@ -283,9 +322,27 @@ import UIKit
     /// Verschlüsselung einschalten: neuer Schlüssel, alles einmal verschlüsselt neu hochladen. Gibt den Wiederherstellungsschlüssel zurück.
     func enableVault(password: String?, _ context: ModelContext) async throws -> String {
         let (box, key, recovery) = Vault.create(password: password)
-        if !demo && !localOnly { _ = try await api.call("PUT", "/api/vault", json: try JSONSerialization.jsonObject(with: JSONEncoder().encode(box))) }
-        Vault.key = key
+        let id = Vault.id(box)
+        // Erst lokal sichern, dann zum Server: Bricht die App dazwischen ab, liegt dort kein Tresor, dessen Schlüssel
+        // und Wiederherstellungsschlüssel niemand hat. Automatisch eingerichtet (ohne Passwort) gehört der
+        // Wiederherstellungsschlüssel dazu – er wird sonst nirgends angezeigt.
+        Vault.store(key, for: id)
+        if password == nil { Keychain.set("vaultRecovery", recovery) }
+        do {
+            if !demo && !localOnly { _ = try await api.call("PUT", "/api/vault", json: try JSONSerialization.jsonObject(with: JSONEncoder().encode(box))) }
+        } catch {
+            // Vom Server abgelehnt (z. B. 409: dort liegt schon ein Tresor): Der frische Schlüssel wurde nie benutzt. Bei einem
+            // Netzfehler bleibt er liegen – die Anfrage kann trotzdem angekommen sein, das klärt der nächste Abgleich.
+            if error is API.Failure {
+                Vault.store(nil, for: id)
+                if password == nil { Keychain.set("vaultRecovery", pendingRecovery) }
+            }
+            throw error
+        }
+        Vault.current = id
         Vault.enabled = true
+        vaultLocked = false
+        if password == nil { pendingRecovery = recovery }
         reupload(context)
         return recovery
     }
@@ -293,7 +350,7 @@ import UIKit
     /// Neues Passwort (das alte wird nicht gebraucht – dieses Gerät hat den Schlüssel)
     func changeVaultPassword(_ password: String) async throws {
         guard let key = Vault.key else { return }
-        let box = Vault.rewrap(try await vaultBox(), key: key, password: password)
+        let box = Vault.rewrap(try await requireVaultBox(), key: key, password: password)
         _ = try await api.call("PUT", "/api/vault", json: try JSONSerialization.jsonObject(with: JSONEncoder().encode(box)))
     }
 

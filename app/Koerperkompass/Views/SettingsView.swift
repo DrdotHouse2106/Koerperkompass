@@ -214,7 +214,10 @@ struct SettingsView: View {
             .confirmationDialog("Verbindung trennen?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Trennen und lokale Daten löschen", role: .destructive) { state.reset(context) }
             } message: {
-                Text("Die Daten auf deinem Server bleiben erhalten.")
+                // Nur auf dem iPhone gespeichert: Trennen löscht die einzige Kopie
+                Text(state.localOnly
+                     ? LocalizedStringKey("Achtung: Deine Daten liegen nur auf diesem iPhone und sind danach unwiderruflich gelöscht. Erstelle vorher unter „Daten“ einen Export.")
+                     : "Alle Daten auf diesem iPhone werden gelöscht, die Daten auf deinem Server bleiben erhalten. Noch nicht übertragene Änderungen gehen verloren. Zum erneuten Verbinden brauchst du einen neuen Kopplungscode. Dein Schlüssel bleibt im iCloud-Schlüsselbund – ist der ausgeschaltet, halte dein Passwort oder den Wiederherstellungsschlüssel bereit. Andere Geräte bleiben verbunden.")
             }
             .alert("Weitere Person einladen", isPresented: $askName) {
                 TextField("Name", text: $memberName)
@@ -230,7 +233,11 @@ struct SettingsView: View {
         }
     }
 
-    private var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    /// Version mit Buildnummer, z. B. „1.0.0 (109)“ – die Buildnummer ist die Laufnummer des TestFlight-Builds
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? "–"))"
+    }
 
     private func createInvite(sameUser: Bool, name: String = "") {
         Task {

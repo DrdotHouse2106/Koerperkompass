@@ -7,7 +7,7 @@ import Foundation
 /// Zeitstempel der Einträge, nie die Inhalte.
 ///
 /// Der Datenschlüssel liegt im iCloud-Schlüsselbund (von Apple Ende-zu-Ende-verschlüsselt) und ist so auf allen
-/// eigenen Geräten mit derselben Apple-ID da – ohne Passwort. Auf dem Server liegt er nur verschlüsselt: mit dem
+/// eigenen Geräten mit derselben Apple-ID da – ohne Passwort. Er ist dort unter der Kennung seines Tresors abgelegt. Auf dem Server liegt er nur verschlüsselt: mit dem
 /// Wiederherstellungsschlüssel und, falls gesetzt, mit einem eigenen Passwort (je PBKDF2-SHA256) – ohne Hintertür.
 /// Neue Nutzer bekommen die Verschlüsselung automatisch (AppState.sync).
 enum Vault {
@@ -29,10 +29,42 @@ enum Vault {
         set { UserDefaults.standard.set(newValue, forKey: "vaultOn") }
     }
 
-    /// Datenschlüssel aus dem Schlüsselbund (nil = gesperrt)
+    /// Kennung des Tresors dieser Kopplung. Jeder Tresor hat im Schlüsselbund seinen eigenen Eintrag – der Schlüssel eines
+    /// anderen Kontos kann so nie verwendet werden, und Koppeln oder Trennen muss nichts löschen (Löschen im
+    /// iCloud-Schlüsselbund nähme den Schlüssel auch den anderen eigenen Geräten).
+    /// nil = Altbestand (ein gemeinsamer Eintrag „vaultKey“, bis AppState.adoptVault ihn zugeordnet hat), leer = keiner.
+    static var current: String? {
+        get { UserDefaults.standard.string(forKey: "vaultID") }
+        set { UserDefaults.standard.set(newValue, forKey: "vaultID") }
+    }
+
+    /// Kennung eines Tresors: Prüfsumme über den mit dem Wiederherstellungsschlüssel verpackten Datenschlüssel.
+    /// Bleibt gleich, solange es den Tresor gibt (auch bei neuem Passwort), und ist für jedes Konto verschieden.
+    static func id(_ box: Box) -> String {
+        String(SHA256.hash(data: Data("\(box.rsalt)|\(box.rwrapped)".utf8)).map { String(format: "%02x", $0) }.joined().prefix(16))
+    }
+
+    private static func load(_ item: String) -> SymmetricKey? {
+        Keychain.get(item).flatMap { Data(base64Encoded: $0) }.map { SymmetricKey(data: $0) }
+    }
+
+    /// Datenschlüssel des aktuellen Tresors aus dem Schlüsselbund (nil = gesperrt)
     static var key: SymmetricKey? {
-        get { Keychain.get("vaultKey").flatMap { Data(base64Encoded: $0) }.map { SymmetricKey(data: $0) } }
-        set { Keychain.set("vaultKey", newValue.map { $0.withUnsafeBytes { Data($0) }.base64EncodedString() }, sync: true) }
+        guard let current else { return legacyKey }
+        return current.isEmpty ? nil : key(for: current)
+    }
+
+    /// Schlüssel eines bestimmten Tresors
+    static func key(for id: String) -> SymmetricKey? { load("vaultKey-" + id) }
+
+    /// Altbestand: gemeinsamer Eintrag älterer App-Versionen. Wird nie mehr geschrieben oder gelöscht (ältere Versionen
+    /// auf anderen Geräten lesen ihn noch).
+    static var legacyKey: SymmetricKey? { load("vaultKey") }
+
+    /// Schlüssel für genau diesen Tresor im iCloud-Schlüsselbund ablegen. nil entfernt ihn auf allen eigenen Geräten –
+    /// nur für einen gerade erzeugten Schlüssel, dessen Tresor nie auf dem Server angekommen ist.
+    static func store(_ key: SymmetricKey?, for id: String) {
+        Keychain.set("vaultKey-" + id, key.map { $0.withUnsafeBytes { Data($0) }.base64EncodedString() }, sync: true)
     }
 
     static var locked: Bool { enabled && key == nil }
@@ -113,7 +145,7 @@ enum Vault {
     }
 
     /// Vom Server: verschlüsselte Werte entschlüsseln; Klartext (ältere Einträge) bleibt, wie er ist
-    static func open(_ value: Any?) -> Any? {
+    static func open(_ value: Any?, key: SymmetricKey? = Vault.key) -> Any? {
         guard let s = value as? String, s.hasPrefix(prefix) else { return value }
         guard let key, let d = Data(base64Encoded: String(s.dropFirst(prefix.count))),
               let box = try? AES.GCM.SealedBox(combined: d), let raw = try? AES.GCM.open(box, using: key) else { return nil }

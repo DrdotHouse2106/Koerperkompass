@@ -751,6 +751,16 @@
         }
       }
     },
+    "Achtung: Deine Daten liegen nur auf diesem iPhone und sind danach unwiderruflich gelöscht. Erstelle vorher unter „Daten“ einen Export.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning: your data is stored only on this iPhone and will be permanently deleted. Create an export under “Data” first."
+          }
+        }
+      }
+    },
     "Adduktoren": {
       "localizations": {
         "en": {
@@ -867,6 +877,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All sample data will be deleted."
+          }
+        }
+      }
+    },
+    "Alle Daten auf diesem iPhone werden gelöscht, die Daten auf deinem Server bleiben erhalten. Noch nicht übertragene Änderungen gehen verloren. Zum erneuten Verbinden brauchst du einen neuen Kopplungscode. Dein Schlüssel bleibt im iCloud-Schlüsselbund – ist der ausgeschaltet, halte dein Passwort oder den Wiederherstellungsschlüssel bereit. Andere Geräte bleiben verbunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All data on this iPhone will be deleted; the data on your server is kept. Changes not yet synced are lost. To reconnect you need a new pairing code. Your key stays in iCloud Keychain – if that is turned off, have your password or recovery key ready. Other devices stay connected."
           }
         }
       }
@@ -1237,6 +1257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Watch on YouTube"
+          }
+        }
+      }
+    },
+    "Auf dem Server liegt kein Schlüssel für dieses Konto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no key for this account on the server."
           }
         }
       }
@@ -2467,16 +2497,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "German"
-          }
-        }
-      }
-    },
-    "Die Daten auf deinem Server bleiben erhalten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The data on your server is kept."
           }
         }
       }
