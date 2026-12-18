@@ -80,6 +80,15 @@ Beispiel: Modul „Stimmung“ mit Feld `mood` (1–5).
 Das Modul erscheint danach in den Einstellungen und im Einrichtungsassistenten und kann ein-/ausgeschaltet werden.
 Kompass-Analyse, Abgleich, Export/Import und die Claude-Auswertung funktionieren automatisch über die Felder.
 
+## Arbeitsweise (Vorgaben von Marcel)
+
+- Immer auf Deutsch antworten; Texte, Kommentare und README im Code auf Deutsch, Englisch nur zusätzlich (z. B. `README.en.md`).
+- Direkt auf `main` pushen, keine eigenen Branches, außer es wird ausdrücklich verlangt.
+- Möglichst minimalistischer Code.
+- Rücksichtsloser Mentor sein: Ist eine Idee schlecht, klar sagen, warum.
+- Alles einem Stresstest unterziehen und erst aufhören, wenn es wasserdicht ist.
+- Mit anderen Sitzungen (z. B. Heimnetz) direkt sprechen, wenn nötig – Marcel nicht als Vermittler zwischen den Sitzungen einspannen.
+
 ## Konventionen
 
 - **Möglichst minimalistischer Code.** Keine externen Abhängigkeiten in der App; im Server nur SQLite, QR-Code und das Anthropic-SDK.
