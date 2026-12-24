@@ -76,6 +76,14 @@ func TestSystemBloecke(t *testing.T) {
 	if b := blocks(); len(b) != 2 || !cached(b[0]) || text(b[1]) != "Pfannkuchen: 2 Eier" {
 		t.Errorf("Kochhilfe: Rezept gehört in den zweiten Block")
 	}
+	// Eigener Tag je Lebensmittel nur für Apps, die ihn verstehen – ältere würden Gestriges auf heute buchen
+	if strings.Contains(first, "eigenes \"day\"") {
+		t.Errorf("ältere App: Regel für eigene Tage darf nicht im Prompt stehen")
+	}
+	call(t, h, "POST", "/api/ai/coach", token, map[string]any{"messages": msg, "context": "Daten", "itemDays": true})
+	if b := blocks(); len(b) != 2 || !strings.Contains(text(b[0]), "eigenes \"day\"") {
+		t.Errorf("neue App: Regel für eigene Tage fehlt")
+	}
 	// Ohne Daten kein leerer zweiter Block (den lehnt die API ab)
 	call(t, h, "POST", "/api/ai/coach", token, map[string]any{"messages": msg})
 	if b := blocks(); len(b) != 1 || !cached(b[0]) {

@@ -28,11 +28,19 @@ struct CoachView: View {
         let text: String
         var log: Proposal? = nil  // vom Coach vorgeschlagene Einträge (Essen, Getränke, Gewicht)
         var day: String? = Day.today  // Tag der Nachricht – ältere Nachrichten werden für den Coach als solche markiert
+        /// Vorschlag mit Bezugstag: „heute“ meint den Tag der Nachricht, auch wenn die Karte erst später bestätigt wird
+        var card: Proposal? {
+            var p = log
+            p?.base = day
+            p?.event?.base = day
+            return p
+        }
     }
 
     /// Einträge, die der Coach aus dem Gespräch vorschlägt – gespeichert erst nach Tipp auf „Eintragen“
     struct Proposal: Codable, Hashable {
         struct Item: Codable, Hashable {
+            var day: Int?  // eigener Tag (0 = heute, -1 = gestern), sonst gilt der Tag des Vorschlags
             var meal, name, amount, time: String?
             var kcal, protein, carbs, fat, ml, caffeine, alcohol: Double?
             var food: ParsedFood {
@@ -49,9 +57,10 @@ struct CoachView: View {
         /// Termin oder Erinnerung (z. B. Trainingszeit); day 0 = heute, 1 = morgen …, time „HH:MM“
         struct EventItem: Codable, Hashable {
             var title: String?; var day: Int?; var time: String?; var minutes: Int?; var reminder: Bool?
+            var base: String?  // siehe Message.card
             var start: Date? {
                 let p = (time ?? "").split(separator: ":").compactMap { Int($0) }
-                guard p.count == 2, let d = Calendar.current.date(byAdding: .day, value: max(0, day ?? 0), to: Date()) else { return nil }
+                guard p.count == 2, let d = Calendar.current.date(byAdding: .day, value: max(0, day ?? 0), to: base.map(Day.date) ?? Date()) else { return nil }
                 return Calendar.current.date(bySettingHour: p[0], minute: p[1], second: 0, of: d)
             }
             var text: String {
@@ -61,6 +70,7 @@ struct CoachView: View {
         }
         struct SleepItem: Codable, Hashable { var quality: Int?; var hours: Double?; var issues: [String]? }
         var day: Int?
+        var base: String?  // Tag des Gesprächs (siehe Message.card), nil = heute
         var event: EventItem?
         var sleep: SleepItem?
         var items: [Item]?
@@ -69,7 +79,29 @@ struct CoachView: View {
         var symptoms: [SymptomItem]?
         var done: Bool?
         var isEmpty: Bool { (items ?? []).isEmpty && weight == nil && mood?.level == nil && (symptoms ?? []).isEmpty && event?.start == nil && sleep?.quality == nil }
-        var date: String { Day.string(Calendar.current.date(byAdding: .day, value: min(day ?? 0, 0), to: Date())!) }
+        var date: String { dateFor(day) }
+        func dateFor(_ offset: Int?) -> String {
+            Day.string(Calendar.current.date(byAdding: .day, value: min(offset ?? day ?? 0, 0), to: base.map(Day.date) ?? Date())!)
+        }
+        /// Essen und Getränke nach Tag, ältester zuerst
+        var itemsByDay: [(date: String, items: [Item])] {
+            Dictionary(grouping: items ?? []) { dateFor($0.day) }.sorted { $0.key < $1.key }.map { (date: $0.key, items: $0.value) }
+        }
+        /// Zusatz für Karte und Vorlesen: leer für heute, sonst „ · gestern“ oder das Datum
+        static func note(_ date: String) -> String {
+            if date == Day.today { return "" }
+            return " · " + (date == Day.last(2)[0] ? String(localized: "gestern") : Day.date(date).formatted(.dateTime.day().month(.wide)))
+        }
+        /// Kurz für den Coach: was auf einer noch offenen Karte steht
+        var openText: String {
+            var parts = itemsByDay.map { "\($0.date): " + $0.items.compactMap(\.name).joined(separator: ", ") }
+            if let w = weight { parts.append("\(date): Gewicht \(w.short) kg") }
+            if mood?.level != nil { parts.append("\(date): Stimmung") }
+            if sleep?.quality != nil { parts.append("\(date): Schlaf") }
+            if let s = symptoms, !s.isEmpty { parts.append("\(date): " + s.map(\.label).joined(separator: ", ")) }
+            if let e = event, e.start != nil { parts.append(e.text) }
+            return parts.joined(separator: "; ")
+        }
     }
 
     private var messages: [Message] { (try? JSONDecoder().decode([Message].self, from: stored)) ?? [] }
@@ -92,7 +124,7 @@ struct CoachView: View {
                         intro
                         ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                             bubble(m).id(i)
-                            if let p = m.log { proposal(p, i) }
+                            if let p = m.card { proposal(p, i) }
                         }
                         if busy {
                             HStack { ProgressView(); Text("Dein Coach denkt nach …").foregroundStyle(.secondary) }
@@ -272,17 +304,22 @@ struct CoachView: View {
 
     /// Karte unter der Antwort: vorgeschlagene Einträge mit „Eintragen“
     private func proposal(_ p: Proposal, _ i: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(p.day == -1 ? LocalizedStringKey("Für gestern eintragen?") : "Eintragen?", systemImage: "square.and.pencil").font(.caption.bold())
+        let note = Proposal.note(p.date)
+        return VStack(alignment: .leading, spacing: 6) {
+            Label("Eintragen?", systemImage: "square.and.pencil").font(.caption.bold())
             ForEach(Array((p.items ?? []).enumerated()), id: \.offset) { _, x in
-                Text("\((x.ml ?? 0) > 0 ? "🥤" : "🍽") \(x.name ?? "") \(x.amount.map { "(\($0))" } ?? "") · \((x.kcal ?? 0).whole) kcal").font(.caption)
+                Text("\((x.ml ?? 0) > 0 ? "🥤" : "🍽") \(x.name ?? "") \(x.amount.map { "(\($0))" } ?? "") · \((x.kcal ?? 0).whole) kcal\(Proposal.note(p.dateFor(x.day)))").font(.caption)
             }
-            if let w = p.weight { Text("⚖️ \(w.short) kg").font(.caption) }
+            if let w = p.weight { Text("⚖️ \(w.short) kg\(note)").font(.caption) }
             if let e = p.event, e.start != nil { Text(e.text).font(.caption) }
-            if let q = p.sleep?.quality { Text("\(Sleep.level(Double(q)).emoji) " + String(localized: "Schlaf: \(String(localized: Sleep.level(Double(q)).title))") + (p.sleep?.hours.map { " · \($0.short) h" } ?? "")).font(.caption) }
-            if let l = p.mood?.level { Text("\(Mood.levels[max(0, min(6, l - 1))].emoji) \(String(localized: Mood.levels[max(0, min(6, l - 1))].title))").font(.caption) }
+            if let q = p.sleep?.quality {
+                let title = String(localized: Sleep.level(Double(q)).title), h = p.sleep?.hours ?? 0
+                let length = h > 0 ? " · \(h.short) h" : ""
+                Text("\(Sleep.level(Double(q)).emoji) " + String(localized: "Schlaf: \(title)") + length + note).font(.caption)
+            }
+            if let l = p.mood?.level { Text("\(Mood.levels[max(0, min(6, l - 1))].emoji) \(String(localized: Mood.levels[max(0, min(6, l - 1))].title))\(note)").font(.caption) }
             ForEach(Array((p.symptoms ?? []).enumerated()), id: \.offset) { _, s in
-                Text("🤒 \(s.label) · \(String(localized: Symptoms.severities[max(0, min(2, (s.severity ?? 1) - 1))]))").font(.caption)
+                Text("🤒 \(s.label) · \(String(localized: Symptoms.severities[max(0, min(2, (s.severity ?? 1) - 1))]))\(note)").font(.caption)
             }
             if p.done == true {
                 Label("Eingetragen", systemImage: "checkmark.circle.fill").font(.caption.bold()).foregroundStyle(.green)
@@ -330,6 +367,7 @@ struct CoachView: View {
         // Beim Absenden das Mikrofon beenden – sonst nimmt es die vorgelesene Antwort mit auf
         if speech.listening { Task { _ = await speech.stop() } }
         inputFocused = false
+        busy = true  // sofort sperren, damit ein zweiter Tipp nicht noch einmal sendet
         Task {
             if let spoken = await ask(text), speakReplies {
                 speaker.api = state.ttsAvailable ? state.api : nil
@@ -347,14 +385,19 @@ struct CoachView: View {
         busy = true
         let started = Date()
         defer { busy = false }
+        var facts = coachContext(entries, state.profile, healthUpload: state.healthUpload,
+                                 mention: list.suffix(5).map(\.text).joined(separator: " "))
+        // Noch nicht bestätigte Karten der letzten Tage: Der Coach soll wissen, dass davon nichts eingetragen ist
+        let open = list.filter { $0.log != nil && $0.log?.done != true && Day.last(3).contains($0.day ?? "") }.compactMap { $0.card?.openText }
+        if !open.isEmpty { facts += "\n\nOffene Karten (vorgeschlagen, NICHT eingetragen):\n- " + open.joined(separator: "\n- ") }
             do {
                 let r = try await state.api.object("POST", "/api/ai/coach", json: [
                     // Nachrichten früherer Tage mit Datum, damit der Coach Gestern nicht für Heute hält
                     "messages": list.suffix(30).map { m in
                         ["role": m.role, "content": (m.day ?? "") == Day.today ? m.text : "[\(m.day.map { Day.date($0).formatted(date: .abbreviated, time: .omitted) } ?? String(localized: "früher"))] " + m.text]
                     },
-                    "context": coachContext(entries, state.profile, healthUpload: state.healthUpload,
-                                            mention: list.filter { $0.role == "user" }.suffix(3).map(\.text).joined(separator: " ")),
+                    "context": facts,
+                    "itemDays": true,  // diese App versteht einen eigenen Tag je Lebensmittel
                     "lang": Locale.current.language.languageCode?.identifier ?? "de",
                     "voice": talking,  // Gesprächsmodus: kurz und gesprochen antworten
                 ])
@@ -419,7 +462,7 @@ struct CoachView: View {
                 speaker.speak(reply)
                 await speaker.waitUntilDone()
                 // Vorgeschlagene Einträge per Sprache bestätigen
-                if let i = messages.indices.last, let p = messages[i].log, p.done != true, talking {
+                if let i = messages.indices.last, let p = messages[i].card, p.done != true, talking {
                     phase = String(localized: "Eintragen?")
                     speaker.speak(confirmQuestion(p))
                     await speaker.waitUntilDone()
@@ -456,23 +499,24 @@ struct CoachView: View {
 
     /// Frage zum Vorlesen: „Soll ich das eintragen: Currywurst, Pommes und Cola, zusammen 1020 Kilokalorien?“
     private func confirmQuestion(_ p: Proposal) -> String {
-        let items = p.items ?? []
-        var parts: [String] = []
-        if !items.isEmpty {
-            let names = items.compactMap(\.name).formatted(.list(type: .and))
-            parts.append(String(localized: "\(names), zusammen \(items.compactMap(\.kcal).reduce(0, +).whole) Kilokalorien"))
+        var parts = p.itemsByDay.map { day in
+            let names = day.items.compactMap(\.name).formatted(.list(type: .and))
+            return String(localized: "\(names), zusammen \(day.items.compactMap(\.kcal).reduce(0, +).whole) Kilokalorien") + Proposal.note(day.date)
         }
+        let foods = parts.count
         if let w = p.weight { parts.append(String(localized: "dein Gewicht von \(w.short) Kilo")) }
         if let l = p.mood?.level { parts.append(String(localized: "deine Stimmung „\(String(localized: Mood.levels[max(0, min(6, l - 1))].title))“")) }
         let symptoms = (p.symptoms ?? []).filter { $0.symptom != nil }.map(\.label)
         if !symptoms.isEmpty { parts.append(symptoms.formatted(.list(type: .and))) }
         if let q = p.sleep?.quality { parts.append(String(localized: "deinen Schlaf „\(String(localized: Sleep.level(Double(q)).title))“")) }
+        // Tag nennen, wenn die übrigen Angaben nicht für heute sind (Termine nennen ihre Zeit selbst)
+        for i in parts.indices.dropFirst(foods) { parts[i] += Proposal.note(p.date) }
         if let e = p.event, let s = e.start {
             let when = s.formatted(.dateTime.weekday(.wide).hour().minute())
             parts.append(e.reminder == true ? String(localized: "eine Erinnerung „\(e.title ?? "")“ am \(when)") : String(localized: "den Termin „\(e.title ?? "")“ am \(when) in deinen Kalender"))
         }
         let what = parts.joined(separator: String(localized: " und "))
-        return p.day == -1 ? String(localized: "Soll ich das für gestern eintragen: \(what)?") : String(localized: "Soll ich das eintragen: \(what)?")
+        return String(localized: "Soll ich das eintragen: \(what)?")
     }
 
     /// Ja/Nein aus der gesprochenen Antwort (nil = unklar)
@@ -517,6 +561,11 @@ func coachContext(_ all: [Entry], _ p: Profile, healthUpload: Bool, mention: Str
     lines.append("- Gegessen: \(eaten.kcal.whole) von \(p.kcal.whole) kcal, Eiweiß \(eaten.protein.whole)/\(p.protein.whole) g, Kohlenhydrate \(eaten.carbs.whole)/\(p.carbs.whole) g, Fett \(eaten.fat.whole)/\(p.fat.whole) g")
     lines.append("- Mahlzeiten: " + (meals.isEmpty ? "noch nichts eingetragen" : meals.joined(separator: ", ")))
     lines.append(drinks)
+    // Gestern einzeln, damit Nachgetragenes nicht doppelt vorgeschlagen wird
+    let before = entries.filter { $0.date == Day.last(2)[0] && ["nutrition", "water"].contains($0.module) }.compactMap { e in
+        e.text("name").map { $0 + (e.module == "water" ? " \((e.num("ml") ?? 0).whole) ml" : "") }
+    }
+    lines.append("- Gestern eingetragen: " + (before.isEmpty ? "nichts" : before.joined(separator: ", ")))
     if let s = Sleep.summary(entries) { lines.append("- Schlaf (eigenes Gefühl): " + s) }
     if let sym = Symptoms.summary(entries) { lines.append("- Beschwerden (letzte 7 Tage): " + sym) }
     if let cal = CalendarAccess.summary() { lines.append(cal) }
@@ -546,7 +595,7 @@ func coachContext(_ all: [Entry], _ p: Profile, healthUpload: Bool, mention: Str
 extension CoachView.Proposal {
     /// Vorschlag eintragen (aus dem Coach oder vom Claude-Connector)
     @MainActor func apply(_ context: ModelContext, _ state: AppState) {
-        ParsedFood.save((self.items ?? []).map(\.food), day: date, context: context, state: state)
+        for day in itemsByDay { ParsedFood.save(day.items.map(\.food), day: day.date, context: context, state: state) }
         if let kg = self.weight, kg > 20, kg < 400 {
             context.insert(Entry(module: "body", date: date, values: ["weight": kg]))
             if date == Day.today {
@@ -568,8 +617,9 @@ extension CoachView.Proposal {
             if state.healthEnabled && date == Day.today { Health.saveSymptom(id, severity: sev) }
         }
         if let q = sleep?.quality, (1...5).contains(q) {
-            context.insert(Entry(module: "sleep", date: date, values: ["quality": q, "hours": sleep?.hours ?? 0,
-                                                                       "issues": (sleep?.issues ?? []).filter { i in Sleep.issues.contains { $0.id == i } }, "time": Day.now]))
+            var v: [String: Any] = ["quality": q, "issues": (sleep?.issues ?? []).filter { i in Sleep.issues.contains { $0.id == i } }, "time": Day.now]
+            if let h = sleep?.hours, h > 0 { v["hours"] = h }  // ohne Angabe weglassen – 0 Stunden würden den Durchschnitt drücken
+            context.insert(Entry(module: "sleep", date: date, values: v))
         }
         if let e = event { Task { await CalendarAccess.add(e) } }
         state.changed(context)

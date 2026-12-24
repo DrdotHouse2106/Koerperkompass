@@ -4481,16 +4481,6 @@
         }
       }
     },
-    "Für gestern eintragen?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log for yesterday?"
-          }
-        }
-      }
-    },
     "Für persönliche Programme kann auf deinem Server ein Claude-API-Key hinterlegt werden. Bis dahin findest du fertige Programme im Tab „Training“.": {
       "localizations": {
         "en": {
@@ -9661,16 +9651,6 @@
         }
       }
     },
-    "Soll ich das für gestern eintragen: %@?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shall I log this for yesterday: %@?"
-          }
-        }
-      }
-    },
     "Sonstiges": {
       "localizations": {
         "en": {
@@ -12617,6 +12597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "🧪 Test phase: conversations are logged (only on your iPhone and server)."
+          }
+        }
+      }
+    },
+    "gestern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yesterday"
           }
         }
       }
